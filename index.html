@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Great+Vibes&family=Lora:ital,wght@0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=35" />
 </head>
 
 <body>
@@ -325,88 +325,102 @@
 
         <!-- View 2: Print Sheet -->
         <div id="sheetView" class="view-pane">
-          <div class="sheet-toolbar no-print">
-            <div>
-              <h3>Print Sheet Generator</h3>
-              <p id="sheetCountReadout">Calculating layout...</p>
+          <div class="sheet-toolbar no-print" id="sheetToolbar">
+            <div class="sheet-toolbar-head">
+              <div class="sheet-toolbar-title">
+                <h3>Print Sheet</h3>
+                <span id="sheetCountReadout" class="size-pill size-pill-muted">Calculating layout...</span>
+              </div>
+              <div class="sheet-toolbar-actions">
+                <div class="zoom-controls">
+                  <button class="zoom-btn" id="sheetZoomOutBtn" type="button" title="Zoom Out Print Sheet">−</button>
+                  <span id="sheetZoomReadout" class="zoom-label" title="Click to reset to 100%">100%</span>
+                  <button class="zoom-btn" id="sheetZoomInBtn" type="button" title="Zoom In Print Sheet">+</button>
+                  <button class="zoom-btn" id="sheetZoomFitBtn" type="button" title="Fit Print Sheet to Screen">Fit</button>
+                </div>
+                <button class="btn-mini" id="toggleSheetControlsBtn" type="button" title="Collapse / Expand sheet options">Collapse ▴</button>
+                <button id="printFromSheetBtn" class="btn btn-primary btn-sm">Print / Save PDF</button>
+              </div>
             </div>
-            <div class="sheet-controls">
-              <select id="sheetPresetSelect" class="compact-select" title="Pre-cut label sheet presets">
-                <option value="custom" selected>Auto-Fit (Custom)</option>
-                <option value="avery5160">Avery 5160 (66.7×25.4 mm)</option>
-                <option value="oddy12">Oddy ST-12 (100×44 mm)</option>
-                <option value="square12">Square 12-up (60×60 mm)</option>
-                <option value="wrap8">Wrap Seal (140×26 mm)</option>
-              </select>
-              <select id="pageSizeSelect" class="compact-select">
-                <option value="a4" selected>A4 (210×297 mm)</option>
-                <option value="letter">US Letter (216×279 mm)</option>
-              </select>
-              <select id="sheetModeSelect" class="compact-select">
-                <option value="repeat" selected>Repeat Current</option>
-                <option value="mix">Equal Mix (Saved)</option>
-                <option value="batch">Custom Qty Mix</option>
-              </select>
-              <label class="inline-check">
-                <span>Gap</span>
-                <input type="number" id="sheetGapInput" value="2" min="0" max="15" step="0.5" class="mini-num" />
-              </label>
-              <label class="inline-check">
-                <span>Margin</span>
-                <input type="number" id="sheetMarginInput" value="4" min="0" max="20" step="1" class="mini-num" />
-              </label>
-              <label class="inline-check">
-                <input type="checkbox" id="maxPackToggle" checked />
-                <span>Max-Pack</span>
-              </label>
-              <label class="inline-check">
-                <input type="checkbox" id="showCutMarks" checked />
-                <span>Cut Marks</span>
-              </label>
-              <label class="inline-check">
-                <input type="checkbox" id="showSheetShadows" />
-                <span>Shadows</span>
-              </label>
-              <button id="printFromSheetBtn" class="btn btn-primary">Print / Save PDF</button>
-            </div>
-          </div>
 
-          <!-- Calibration & Auto-Date Stamp Bar -->
-          <div class="sheet-subbar no-print">
-            <div class="subbar-group">
-              <label class="inline-check">
-                <input type="checkbox" id="autoDateToggle" />
-                <span>Auto-Stamp Today's Mfg &amp; Best Before</span>
-              </label>
-              <label class="inline-check" id="shelfLifeWrap" hidden>
-                <span>+ Days:</span>
-                <input type="number" id="shelfLifeDaysInput" value="3" min="1" max="730" class="mini-num" />
-              </label>
-              <label class="inline-check">
-                <input type="checkbox" id="autoLotToggle" />
-                <span>Lot #</span>
-              </label>
-              <input type="text" id="lotCodeInput" class="mini-text-input" placeholder="LOT-261211" maxlength="20"
-                hidden />
-            </div>
-            <div class="subbar-group">
-              <span class="hint-text">Printer Calibration:</span>
-              <label class="inline-check">
-                <span>X (mm)</span>
-                <input type="number" id="calibXInput" value="0" min="-15" max="15" step="0.5" class="mini-num" />
-              </label>
-              <label class="inline-check">
-                <span>Y (mm)</span>
-                <input type="number" id="calibYInput" value="0" min="-15" max="15" step="0.5" class="mini-num" />
-              </label>
-              <label class="inline-check" title="Auto-increment #001, #002 across labels on sheet">
-                <input type="checkbox" id="autoSeqCheck" />
-                <span>Auto-Serial #</span>
-              </label>
-              <label class="inline-check" title="Show dashed die-cut contour for round/pill labels">
-                <input type="checkbox" id="dieCutPreviewCheck" checked />
-                <span>Die-Cut Guide</span>
-              </label>
+            <div id="sheetControlsBody" class="sheet-controls-body">
+              <div class="sheet-controls">
+                <select id="sheetPresetSelect" class="compact-select" title="Pre-cut label sheet presets">
+                  <option value="custom" selected>Auto-Fit (Custom)</option>
+                  <option value="avery5160">Avery 5160 (66.7×25.4 mm)</option>
+                  <option value="oddy12">Oddy ST-12 (100×44 mm)</option>
+                  <option value="square12">Square 12-up (60×60 mm)</option>
+                  <option value="wrap8">Wrap Seal (140×26 mm)</option>
+                </select>
+                <select id="pageSizeSelect" class="compact-select">
+                  <option value="a4" selected>A4 (210×297 mm)</option>
+                  <option value="letter">US Letter (216×279 mm)</option>
+                </select>
+                <select id="sheetModeSelect" class="compact-select">
+                  <option value="repeat" selected>Repeat Current</option>
+                  <option value="mix">Equal Mix (Saved)</option>
+                  <option value="batch">Custom Qty Mix</option>
+                </select>
+                <label class="inline-check">
+                  <span>Gap</span>
+                  <input type="number" id="sheetGapInput" value="2" min="0" max="15" step="0.5" class="mini-num" />
+                </label>
+                <label class="inline-check">
+                  <span>Margin</span>
+                  <input type="number" id="sheetMarginInput" value="4" min="0" max="20" step="1" class="mini-num" />
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="maxPackToggle" checked />
+                  <span>Max-Pack</span>
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="showCutMarks" checked />
+                  <span>Cut Marks</span>
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="showSheetShadows" />
+                  <span>Shadows</span>
+                </label>
+              </div>
+
+              <!-- Calibration & Auto-Date Stamp Bar -->
+              <div class="sheet-subbar">
+                <div class="subbar-group">
+                  <label class="inline-check">
+                    <input type="checkbox" id="autoDateToggle" />
+                    <span>Auto-Stamp Today's Mfg &amp; Best Before</span>
+                  </label>
+                  <label class="inline-check" id="shelfLifeWrap" hidden>
+                    <span>+ Days:</span>
+                    <input type="number" id="shelfLifeDaysInput" value="3" min="1" max="730" class="mini-num" />
+                  </label>
+                  <label class="inline-check">
+                    <input type="checkbox" id="autoLotToggle" />
+                    <span>Lot #</span>
+                  </label>
+                  <input type="text" id="lotCodeInput" class="mini-text-input" placeholder="LOT-261211" maxlength="20"
+                    hidden />
+                </div>
+                <div class="subbar-group">
+                  <span class="hint-text">Calibration:</span>
+                  <label class="inline-check">
+                    <span>X</span>
+                    <input type="number" id="calibXInput" value="0" min="-15" max="15" step="0.5" class="mini-num" />
+                  </label>
+                  <label class="inline-check">
+                    <span>Y</span>
+                    <input type="number" id="calibYInput" value="0" min="-15" max="15" step="0.5" class="mini-num" />
+                  </label>
+                  <label class="inline-check" title="Auto-increment #001, #002 across labels on sheet">
+                    <input type="checkbox" id="autoSeqCheck" />
+                    <span>Auto-Serial #</span>
+                  </label>
+                  <label class="inline-check" title="Show dashed die-cut contour for round/pill labels">
+                    <input type="checkbox" id="dieCutPreviewCheck" checked />
+                    <span>Die-Cut Guide</span>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -749,7 +763,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <script src="brand-kit.js?v=1"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=32"></script>
 </body>
 
 </html>

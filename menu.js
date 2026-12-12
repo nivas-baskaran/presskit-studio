@@ -163,6 +163,7 @@
   let showGrid = false;
   let enableSnap = true;
   let menuViewMode = 'editor'; // 'editor' | 'sheet'
+  let menuSheetZoom = 1;
   let activePageIdx = 0; // 0 = Page 1, 1+ = extra pages
   let copiedMenuStyle = null;
   const baseBounds = {}; // natural { cx, cy, x, y, w, h } per element id
@@ -1529,8 +1530,12 @@
       }
     }
 
+    const baseSheetW = Math.min(720, svgW);
     el.menuSheetSvg.setAttribute('viewBox', `0 0 ${svgW} ${svgH}`);
-    el.menuSheetSvg.setAttribute('width', Math.min(720, svgW));
+    el.menuSheetSvg.setAttribute('width', Math.round(baseSheetW * menuSheetZoom));
+    el.menuSheetSvg.dataset.baseW = String(baseSheetW);
+    el.menuSheetSvg.dataset.svgW = String(svgW);
+    el.menuSheetSvg.dataset.svgH = String(svgH);
     el.menuSheetSvg.innerHTML = sheetSvg;
     el.menuSheetSummary.textContent = `${layout.count} per sheet (${layout.cols}×${layout.rows}) • ${layout.sw}×${layout.sh} mm`;
 
@@ -2095,6 +2100,36 @@
     [el.menuSheetMargin, el.menuSheetGap].forEach(c => {
       c.oninput = () => renderMenuSheet();
     });
+
+    const applyMenuSheetZoom = (nextZoom) => {
+      menuSheetZoom = Math.round(Math.min(2.5, Math.max(0.35, nextZoom)) * 100) / 100;
+      const readout = document.getElementById('menuSheetZoomReadout');
+      if (readout) readout.textContent = `${Math.round(menuSheetZoom * 100)}%`;
+      const baseW = Number(el.menuSheetSvg.dataset.baseW) || 720;
+      el.menuSheetSvg.setAttribute('width', Math.round(baseW * menuSheetZoom));
+    };
+    const computeMenuSheetFitZoom = () => {
+      const wrap = document.querySelector('.menu-sheet-scroll');
+      const baseW = Number(el.menuSheetSvg.dataset.baseW) || 720;
+      const svgW = Number(el.menuSheetSvg.dataset.svgW) || 794;
+      const svgH = Number(el.menuSheetSvg.dataset.svgH) || 1123;
+      const baseH = baseW * (svgH / svgW);
+      if (!wrap || !wrap.clientWidth) return 0.75;
+      const availW = Math.max(200, wrap.clientWidth - 48);
+      const availH = Math.max(200, wrap.clientHeight - 48);
+      return Math.round(Math.min(2.5, Math.max(0.35, Math.min(availW / baseW, availH / baseH))) * 100) / 100;
+    };
+    document.getElementById('menuSheetZoomOutBtn').onclick = () => applyMenuSheetZoom(menuSheetZoom - 0.15);
+    document.getElementById('menuSheetZoomInBtn').onclick = () => applyMenuSheetZoom(menuSheetZoom + 0.15);
+    document.getElementById('menuSheetZoomFitBtn').onclick = () => applyMenuSheetZoom(computeMenuSheetFitZoom());
+    document.getElementById('menuSheetZoomReadout').onclick = () => applyMenuSheetZoom(1);
+    document.getElementById('toggleMenuSheetControlsBtn').onclick = () => {
+      const body = document.getElementById('menuSheetControlsBody');
+      const btn = document.getElementById('toggleMenuSheetControlsBtn');
+      const willCollapse = !body.hidden;
+      body.hidden = willCollapse;
+      btn.textContent = willCollapse ? 'Options ▾' : 'Collapse ▴';
+    };
     document.querySelectorAll('[data-right-tab]').forEach((btn) => {
       btn.onclick = () => {
         const tab = btn.dataset.rightTab;

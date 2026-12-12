@@ -333,6 +333,7 @@ const state = {
   selectedId: 'title',
   pageSize: 'a4',
   sheetMode: 'repeat',
+  sheetZoom: 1,
   sheetGapMm: 2,
   sheetMarginMm: 4,
   maxPack: true,
@@ -2317,11 +2318,151 @@ function buildSheetCell(override, isRotated) {
   return cell;
 }
 
+function packMixedSheetItems(items, usableW, usableH, gap, allowRotate) {
+  const binW = usableW + gap;
+  const binH = usableH + gap;
+  const eps = 1e-6;
+
+  const cmpTuple = (a, b) => {
+    for (let i = 0; i < a.length; i++) {
+      if (Math.abs(a[i] - b[i]) > eps) return a[i] - b[i];
+    }
+    return 0;
+  };
+
+  const runMaxRects = (orderedItems, scoreFn) => {
+    let freeRects = [{ x: 0, y: 0, w: binW, h: binH }];
+    const placed = [];
+    let unplaced = 0;
+
+    orderedItems.forEach((entry) => {
+      const pw = entry.w + gap;
+      const ph = entry.h + gap;
+      const orientations = [{ rw: pw, rh: ph, rotated: false }];
+      if (allowRotate && entry.w !== entry.h) {
+        orientations.push({ rw: ph, rh: pw, rotated: true });
+      }
+
+      let bestFr = null;
+      let bestOrient = null;
+      let bestScore = null;
+
+      for (let i = 0; i < freeRects.length; i++) {
+        const fr = freeRects[i];
+        for (let j = 0; j < orientations.length; j++) {
+          const orient = orientations[j];
+          if (orient.rw <= fr.w + eps && orient.rh <= fr.h + eps) {
+            const score = scoreFn(fr, orient.rw, orient.rh, orient.rotated);
+            if (!bestScore || cmpTuple(score, bestScore) < 0) {
+              bestScore = score;
+              bestFr = fr;
+              bestOrient = orient;
+            }
+          }
+        }
+      }
+
+      if (!bestFr || !bestOrient) {
+        unplaced += 1;
+        return;
+      }
+
+      const px = bestFr.x;
+      const py = bestFr.y;
+      const prw = bestOrient.rw;
+      const prh = bestOrient.rh;
+      placed.push({
+        item: entry.item,
+        idx: entry.idx,
+        x: px,
+        y: py,
+        w: prw - gap,
+        h: prh - gap,
+        rotated: bestOrient.rotated,
+      });
+
+      const nextFree = [];
+      for (let i = 0; i < freeRects.length; i++) {
+        const fr = freeRects[i];
+        if (px >= fr.x + fr.w - eps || px + prw <= fr.x + eps || py >= fr.y + fr.h - eps || py + prh <= fr.y + eps) {
+          nextFree.push(fr);
+          continue;
+        }
+        if (px > fr.x + eps) {
+          nextFree.push({ x: fr.x, y: fr.y, w: px - fr.x, h: fr.h });
+        }
+        if (px + prw < fr.x + fr.w - eps) {
+          nextFree.push({ x: px + prw, y: fr.y, w: fr.x + fr.w - (px + prw), h: fr.h });
+        }
+        if (py > fr.y + eps) {
+          nextFree.push({ x: fr.x, y: fr.y, w: fr.w, h: py - fr.y });
+        }
+        if (py + prh < fr.y + fr.h - eps) {
+          nextFree.push({ x: fr.x, y: py + prh, w: fr.w, h: fr.y + fr.h - (py + prh) });
+        }
+      }
+
+      freeRects = nextFree.filter((a, i) => {
+        if (a.w <= 0.1 || a.h <= 0.1) return false;
+        for (let j = 0; j < nextFree.length; j++) {
+          if (i === j) continue;
+          const b = nextFree[j];
+          if (
+            a.x >= b.x - eps
+            && a.y >= b.y - eps
+            && a.x + a.w <= b.x + b.w + eps
+            && a.y + a.h <= b.y + b.h + eps
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+    });
+
+    let maxX = 0;
+    let maxY = 0;
+    placed.forEach((p) => {
+      if (p.x + p.w > maxX) maxX = p.x + p.w;
+      if (p.y + p.h > maxY) maxY = p.y + p.h;
+    });
+    return { placed, unplaced, maxX, maxY };
+  };
+
+  const strategies = [
+    (fr, rw, rh, rot) => [Math.min(fr.w - rw, fr.h - rh), fr.y, fr.x, rot ? 1 : 0],
+    (fr, rw, rh, rot) => [Math.max(fr.w - rw, fr.h - rh), fr.y, fr.x, rot ? 1 : 0],
+    (fr, rw, rh, rot) => [fr.y + rh, fr.x, Math.min(fr.w - rw, fr.h - rh), rot ? 1 : 0],
+  ];
+  const orderings = [
+    items,
+    [...items].sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || (b.w * b.h) - (a.w * a.h)),
+  ];
+
+  let best = null;
+  orderings.forEach((ord) => {
+    strategies.forEach((strat) => {
+      const res = runMaxRects(ord, strat);
+      if (
+        !best
+        || res.placed.length > best.placed.length
+        || (res.placed.length === best.placed.length && res.maxY < best.maxY - eps)
+        || (res.placed.length === best.placed.length && Math.abs(res.maxY - best.maxY) <= eps && res.maxX < best.maxX - eps)
+      ) {
+        best = res;
+      }
+    });
+  });
+
+  return best;
+}
+
 function renderA4Sheet() {
   const sheet = document.getElementById('a4Sheet');
   sheet.replaceChildren();
   sheet.classList.toggle('is-letter', state.pageSize === 'letter');
   sheet.classList.toggle('no-shadows', !state.showSheetShadows);
+  sheet.style.zoom = state.sheetZoom || 1;
 
   let pageStyle = document.getElementById('printPageStyle');
   if (!pageStyle) {
@@ -2367,6 +2508,14 @@ function renderA4Sheet() {
       })
       .filter(Boolean);
   }
+
+  const getItemSize = (item) => {
+    const snap = item && item.snapshot ? item.snapshot : null;
+    return {
+      w: Number(snap && snap.widthMm ? snap.widthMm : state.widthMm),
+      h: Number(snap && snap.heightMm ? snap.heightMm : state.heightMm),
+    };
+  };
 
   const firstSnap = (state.sheetMode === 'batch' && itemsToRender[0] && itemsToRender[0].snapshot)
     || (state.sheetMode === 'mix' && savedDesigns[0])
@@ -2419,6 +2568,44 @@ function renderA4Sheet() {
     for (let i = 0; i < maxPerSheet; i++) {
       itemsToRender.push({});
     }
+  }
+
+  const distinctSizes = new Set(itemsToRender.map((it) => {
+    const s = getItemSize(it);
+    return `${s.w}x${s.h}`;
+  }));
+  const hasMixedSizes = distinctSizes.size > 1;
+  const label = state.pageSize === 'letter' ? 'US Letter' : 'A4';
+
+  if (hasMixedSizes) {
+    const packed = packMixedSheetItems(
+      itemsToRender.map((item, idx) => ({ item, idx, ...getItemSize(item) })),
+      usableW,
+      usableH,
+      gap,
+      state.maxPack
+    );
+
+    const packedCanvas = document.createElement('div');
+    packedCanvas.className = 'a4-packed-canvas';
+    packedCanvas.style.width = `${usableW}mm`;
+    packedCanvas.style.height = `${usableH}mm`;
+
+    let rotatedCount = 0;
+    packed.placed.forEach((p) => {
+      if (p.rotated) rotatedCount += 1;
+      const cell = buildSheetCell({ ...p.item, _seqIndex: p.idx }, p.rotated);
+      cell.style.left = `${p.x}mm`;
+      cell.style.top = `${p.y}mm`;
+      packedCanvas.appendChild(cell);
+    });
+    sheet.appendChild(packedCanvas);
+
+    const rotMsg = rotatedCount > 0 ? ` (${rotatedCount} rotated)` : '';
+    const overflowMsg = packed.unplaced > 0 ? ` • ${packed.unplaced} overflow` : '';
+    document.getElementById('sheetCountReadout').textContent =
+      `${packed.placed.length} / ${itemsToRender.length} stickers on ${label}${rotMsg}${overflowMsg} • Mixed sizes`;
+    return;
   }
 
   const mainGrid = document.createElement('div');
@@ -2482,7 +2669,6 @@ function renderA4Sheet() {
     }
   }
 
-  const label = state.pageSize === 'letter' ? 'US Letter' : 'A4';
   const extraMsg = extraCount > 0 ? ` + ${extraCount} rotated` : '';
   document.getElementById('sheetCountReadout').textContent =
     `${itemsToRender.length} stickers per ${label} (${cols}×${rows}${extraMsg}) • ${effW} × ${effH} mm`;
@@ -4554,6 +4740,34 @@ function bindEvents() {
   document.getElementById('showCutMarks').addEventListener('change', (e) => {
     state.showCutMarks = e.target.checked;
     renderA4Sheet();
+  });
+
+  const applySheetZoom = (nextZoom) => {
+    state.sheetZoom = Math.round(Math.min(2.5, Math.max(0.35, nextZoom)) * 100) / 100;
+    document.getElementById('sheetZoomReadout').textContent = `${Math.round(state.sheetZoom * 100)}%`;
+    document.getElementById('a4Sheet').style.zoom = state.sheetZoom;
+  };
+  const computeSheetFitZoom = () => {
+    const wrap = document.querySelector('.a4-scroll-wrapper');
+    if (!wrap || !wrap.clientWidth) return 0.75;
+    const pxPerMm = 3.7795275591;
+    const pageW = (state.pageSize === 'letter' ? 215.9 : 210) * pxPerMm;
+    const pageH = (state.pageSize === 'letter' ? 279.4 : 297) * pxPerMm;
+    const availW = Math.max(200, wrap.clientWidth - 48);
+    const availH = Math.max(200, wrap.clientHeight - 56);
+    return Math.round(Math.min(2.5, Math.max(0.35, Math.min(availW / pageW, availH / pageH))) * 100) / 100;
+  };
+  document.getElementById('sheetZoomOutBtn').addEventListener('click', () => applySheetZoom((state.sheetZoom || 1) - 0.15));
+  document.getElementById('sheetZoomInBtn').addEventListener('click', () => applySheetZoom((state.sheetZoom || 1) + 0.15));
+  document.getElementById('sheetZoomFitBtn').addEventListener('click', () => applySheetZoom(computeSheetFitZoom()));
+  document.getElementById('sheetZoomReadout').addEventListener('click', () => applySheetZoom(1));
+
+  document.getElementById('toggleSheetControlsBtn').addEventListener('click', () => {
+    const body = document.getElementById('sheetControlsBody');
+    const btn = document.getElementById('toggleSheetControlsBtn');
+    const willCollapse = !body.hidden;
+    body.hidden = willCollapse;
+    btn.textContent = willCollapse ? 'Options ▾' : 'Collapse ▴';
   });
   document.getElementById('showSheetShadows').addEventListener('change', (e) => {
     state.showSheetShadows = e.target.checked;

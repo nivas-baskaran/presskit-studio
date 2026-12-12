@@ -13,8 +13,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Great+Vibes&family=Lora:ital,wght@0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=33" />
-  <link rel="stylesheet" href="menu.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=35" />
+  <link rel="stylesheet" href="menu.css?v=7" />
 </head>
 
 <body>
@@ -245,42 +245,60 @@
 
         <!-- VIEW 2: MENU PRINT SHEET PREVIEW -->
         <div id="menuSheetView" class="menu-sheet-view" hidden>
-          <div class="menu-sheet-controls no-print">
-            <label class="sheet-ctrl">
-              <span>Paper</span>
-              <select id="menuSheetPaper">
-                <option value="a4">A4 (210 × 297 mm)</option>
-                <option value="letter">US Letter (215.9 × 279.4 mm)</option>
-              </select>
-            </label>
-            <label class="sheet-ctrl">
-              <span>Orientation</span>
-              <select id="menuSheetOrient">
-                <option value="auto">Auto-Fit</option>
-                <option value="portrait">Portrait</option>
-                <option value="landscape">Landscape</option>
-              </select>
-            </label>
-            <label class="sheet-ctrl">
-              <span>Mode</span>
-              <select id="menuSheetMode">
-                <option value="repeat">Repeat Current</option>
-                <option value="mix">Equal Mix (Saved)</option>
-              </select>
-            </label>
-            <label class="sheet-ctrl">
-              <span>Margin (mm)</span>
-              <input type="number" id="menuSheetMargin" min="0" max="20" step="1" value="6" />
-            </label>
-            <label class="sheet-ctrl">
-              <span>Gap (mm)</span>
-              <input type="number" id="menuSheetGap" min="0" max="15" step="1" value="4" />
-            </label>
-            <label class="mini-toggle">
-              <input type="checkbox" id="menuSheetCutMarks" checked />
-              <span>Cut Marks</span>
-            </label>
-            <span id="menuSheetSummary" class="size-pill size-pill-muted">1 per sheet</span>
+          <div class="sheet-toolbar no-print">
+            <div class="sheet-toolbar-head">
+              <div class="sheet-toolbar-title">
+                <h3>Print Sheet</h3>
+                <span id="menuSheetSummary" class="size-pill size-pill-muted">1 per sheet</span>
+              </div>
+              <div class="sheet-toolbar-actions">
+                <div class="zoom-controls">
+                  <button class="zoom-btn" id="menuSheetZoomOutBtn" type="button" title="Zoom Out Print Sheet">−</button>
+                  <span id="menuSheetZoomReadout" class="zoom-label" title="Click to reset to 100%">100%</span>
+                  <button class="zoom-btn" id="menuSheetZoomInBtn" type="button" title="Zoom In Print Sheet">+</button>
+                  <button class="zoom-btn" id="menuSheetZoomFitBtn" type="button" title="Fit Print Sheet to Screen">Fit</button>
+                </div>
+                <button class="btn-mini" id="toggleMenuSheetControlsBtn" type="button" title="Collapse / Expand sheet options">Collapse ▴</button>
+              </div>
+            </div>
+            <div id="menuSheetControlsBody" class="sheet-controls-body">
+              <div class="menu-sheet-controls">
+                <label class="sheet-ctrl">
+                  <span>Paper</span>
+                  <select id="menuSheetPaper">
+                    <option value="a4">A4 (210 × 297 mm)</option>
+                    <option value="letter">US Letter (215.9 × 279.4 mm)</option>
+                  </select>
+                </label>
+                <label class="sheet-ctrl">
+                  <span>Orientation</span>
+                  <select id="menuSheetOrient">
+                    <option value="auto">Auto-Fit</option>
+                    <option value="portrait">Portrait</option>
+                    <option value="landscape">Landscape</option>
+                  </select>
+                </label>
+                <label class="sheet-ctrl">
+                  <span>Mode</span>
+                  <select id="menuSheetMode">
+                    <option value="repeat">Repeat Current</option>
+                    <option value="mix">Equal Mix (Saved)</option>
+                  </select>
+                </label>
+                <label class="sheet-ctrl">
+                  <span>Margin (mm)</span>
+                  <input type="number" id="menuSheetMargin" min="0" max="20" step="1" value="6" />
+                </label>
+                <label class="sheet-ctrl">
+                  <span>Gap (mm)</span>
+                  <input type="number" id="menuSheetGap" min="0" max="15" step="1" value="4" />
+                </label>
+                <label class="mini-toggle">
+                  <input type="checkbox" id="menuSheetCutMarks" checked />
+                  <span>Cut Marks</span>
+                </label>
+              </div>
+            </div>
           </div>
 
           <div class="menu-sheet-scroll">
@@ -704,7 +722,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="brand-kit.js?v=1"></script>
-  <script src="menu.js?v=6"></script>
+  <script src="menu.js?v=7"></script>
 </body>
 
 </html>

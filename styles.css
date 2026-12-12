@@ -1270,31 +1270,58 @@ body {
 
 /* A4 Print Sheet View */
 .sheet-toolbar {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--ui-border);
-  padding: 10px 20px;
+  padding: 6px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sheet-toolbar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.sheet-toolbar h3 {
-  font-size: 0.94rem;
-  font-weight: 700;
+.sheet-toolbar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.sheet-toolbar p {
-  font-size: 0.76rem;
-  color: var(--ui-muted);
+.sheet-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sheet-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.sheet-controls-body[hidden] {
+  display: none !important;
+}
+
+.sheet-toolbar h3 {
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
 .sheet-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1362,6 +1389,15 @@ body {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+}
+
+.a4-packed-canvas {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.a4-packed-canvas .a4-cell {
+  position: absolute;
 }
 
 .fold-pos-controls {
@@ -1497,6 +1533,8 @@ body {
   }
 
   .a4-page {
+    zoom: 1 !important;
+    transform: none !important;
     box-sizing: border-box !important;
     box-shadow: none !important;
     margin: 0 !important;
@@ -1776,14 +1814,15 @@ body {
    ===================================================== */
 .sheet-subbar {
   background: #faf9fc;
-  border-bottom: 1px solid var(--ui-border);
-  padding: 8px 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 6px;
+  padding: 5px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  font-size: 0.78rem;
+  gap: 8px;
+  font-size: 0.75rem;
 }
 
 .subbar-group {
