@@ -2695,10 +2695,43 @@ function getSavedDesigns() {
   }
 }
 
+function shrinkImageDataUrl(dataUrl, maxDim, quality, cb) {
+  if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.startsWith('data:image/svg+xml')) {
+    cb(dataUrl);
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    if (scale >= 1 && dataUrl.length < 200000) {
+      cb(dataUrl);
+      return;
+    }
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    try {
+      const out = c.toDataURL('image/webp', quality);
+      cb(out && out.length < dataUrl.length ? out : c.toDataURL('image/png'));
+    } catch (_) {
+      cb(dataUrl);
+    }
+  };
+  img.onerror = () => cb(dataUrl);
+  img.src = dataUrl;
+}
+
 function setSavedDesigns(list) {
-  localStorage.setItem(SAVED_DESIGNS_KEY, JSON.stringify(list));
+  try {
+    localStorage.setItem(SAVED_DESIGNS_KEY, JSON.stringify(list));
+  } catch (err) {
+    showStudioToast('Browser storage full — remove large images or use Export (.json)');
+    return false;
+  }
   renderSavedDesignsList();
-updateCopyPasteLayoutUI();
+  updateCopyPasteLayoutUI();
+  return true;
 }
 
 function renderSavedDesignsList() {
@@ -3905,10 +3938,11 @@ function bindEvents() {
   });
 
   // Save & Reuse
-  document.getElementById('saveDesignBtn').addEventListener('click', () => {
-    const input = document.getElementById('designNameInput');
+  const saveDesignInput = document.getElementById('designNameInput');
+  const saveDesignBtn = document.getElementById('saveDesignBtn');
+  saveDesignBtn.addEventListener('click', () => {
     const titleLayer = state.layers.find((l) => l.id === 'title');
-    const name = input.value.trim() || state.activeSavedName || (titleLayer ? titleLayer.text : 'Untitled Sticker');
+    const name = saveDesignInput.value.trim() || state.activeSavedName || (titleLayer ? titleLayer.text : 'Untitled Sticker');
     const list = getSavedDesigns();
     const existingIdx = list.findIndex((d) => d.name.toLowerCase() === name.toLowerCase());
     if (existingIdx >= 0) {
@@ -3918,9 +3952,18 @@ function bindEvents() {
       list.unshift({ name, snapshot: snapshotState(), savedAt: Date.now() });
       state.activeSavedName = name;
     }
-    setSavedDesigns(list.slice(0, 50));
-    input.value = '';
-    renderA4Sheet();
+    if (setSavedDesigns(list.slice(0, 50))) {
+      saveDesignInput.value = '';
+      renderA4Sheet();
+      showStudioToast(`Saved "${state.activeSavedName}"`);
+    }
+  });
+
+  saveDesignInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveDesignBtn.click();
+    }
   });
 
   document.getElementById('saveAsNewBtn').addEventListener('click', () => {
@@ -3935,10 +3978,11 @@ function bindEvents() {
 
     list.unshift({ name: newName, snapshot: snapshotState(), savedAt: Date.now() });
     state.activeSavedName = newName;
-    setSavedDesigns(list.slice(0, 50));
-    input.value = newName;
-    renderA4Sheet();
-    showStudioToast(`Saved new design "${newName}"`);
+    if (setSavedDesigns(list.slice(0, 50))) {
+      input.value = newName;
+      renderA4Sheet();
+      showStudioToast(`Saved new design "${newName}"`);
+    }
   });
 
   document.getElementById('copyLayoutBtn').addEventListener('click', () => {
@@ -4331,10 +4375,12 @@ function bindEvents() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const id = nextId('img');
-      state.layers.push({ id, type: 'image', label: file.name.slice(0, 18), src: reader.result, circle: false, x: 4, y: 4, w: 14, h: 14, rotation: 0, opacity: 100, visible: true, locked: false });
-      state.selectedId = id;
-      renderAll();
+      shrinkImageDataUrl(reader.result, 512, 0.88, (compactUrl) => {
+        const id = nextId('img');
+        state.layers.push({ id, type: 'image', label: file.name.slice(0, 18), src: compactUrl, circle: false, x: 4, y: 4, w: 14, h: 14, rotation: 0, opacity: 100, visible: true, locked: false });
+        state.selectedId = id;
+        renderAll();
+      });
     };
     reader.readAsDataURL(file);
     e.target.value = '';

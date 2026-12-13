@@ -659,7 +659,11 @@
             const f = ev.target.files?.[0];
             if (!f) return;
             const r = new FileReader();
-            r.onload = () => { item.thumb = r.result; saveState(true); renderSectionsUI(); renderMenuSvg(); };
+            r.onload = () => {
+              shrinkImageDataUrl(r.result, 192, 0.82, (smallUrl) => {
+                item.thumb = smallUrl; saveState(true); renderSectionsUI(); renderMenuSvg();
+              });
+            };
             r.readAsDataURL(f);
           };
           inp.click();
@@ -701,6 +705,44 @@
   }
 
   /* ======================== SAVED MENUS ======================== */
+  function shrinkImageDataUrl(dataUrl, maxDim, quality, cb) {
+    if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.startsWith('data:image/svg+xml')) {
+      cb(dataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      if (scale >= 1 && dataUrl.length < 180000) {
+        cb(dataUrl);
+        return;
+      }
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      try {
+        const out = c.toDataURL('image/webp', quality);
+        cb(out && out.length < dataUrl.length ? out : c.toDataURL('image/jpeg', quality));
+      } catch (_) {
+        cb(dataUrl);
+      }
+    };
+    img.onerror = () => cb(dataUrl);
+    img.src = dataUrl;
+  }
+
+  function persistSavedMenus(list) {
+    const trimmed = list.slice(0, 20);
+    try {
+      localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(trimmed));
+      return true;
+    } catch (err) {
+      showToast('Browser storage full — remove large photos or use Export (.json)');
+      return false;
+    }
+  }
+
   function loadSavedMenus() {
     try { return JSON.parse(localStorage.getItem(SAVED_MENUS_KEY) || '[]'); } catch (_) { return []; }
   }
@@ -732,17 +774,17 @@
       copyBtn.onclick = () => {
         const next = loadSavedMenus();
         next.unshift({ name: `${entry.name} (Copy)`, data: JSON.parse(JSON.stringify(entry.data)) });
-        localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(next.slice(0, 20)));
-        renderSavedMenus();
-        showToast(`Duplicated "${entry.name}"`);
+        if (persistSavedMenus(next)) {
+          renderSavedMenus();
+          showToast(`Duplicated "${entry.name}"`);
+        }
       };
       const del = document.createElement('button');
       del.type = 'button'; del.className = 'mini-icon-btn danger'; del.textContent = '✕';
       del.onclick = () => {
         const next = loadSavedMenus();
         next.splice(idx, 1);
-        localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(next));
-        renderSavedMenus();
+        if (persistSavedMenus(next)) renderSavedMenus();
       };
       row.append(name, copyBtn, del);
       el.savedMenusList.appendChild(row);
@@ -2062,9 +2104,10 @@
         const existingIdx = list.findIndex(x => x.name.toLowerCase() === rawName.toLowerCase());
         if (existingIdx >= 0) {
           list[existingIdx].data = JSON.parse(JSON.stringify(state));
-          localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(list.slice(0, 20)));
-          renderSavedMenus();
-          showToast(`Updated "${rawName}"`);
+          if (persistSavedMenus(list)) {
+            renderSavedMenus();
+            showToast(`Updated "${rawName}"`);
+          }
           return;
         }
       }
@@ -2073,13 +2116,17 @@
         finalName = `${rawName} (Copy)`;
       }
       list.unshift({ name: finalName, data: JSON.parse(JSON.stringify(state)) });
-      localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(list.slice(0, 20)));
-      el.menuSaveNameInput.value = finalName;
-      renderSavedMenus();
-      showToast(`Saved "${finalName}"`);
+      if (persistSavedMenus(list)) {
+        el.menuSaveNameInput.value = finalName;
+        renderSavedMenus();
+        showToast(`Saved "${finalName}"`);
+      }
     };
     el.saveNamedMenuBtn.onclick = () => saveMenuEntry(false);
     el.saveAsNewMenuBtn.onclick = () => saveMenuEntry(true);
+    el.menuSaveNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveMenuEntry(false); }
+    });
 
     el.copyMenuStyleBtn.onclick = () => {
       copiedMenuStyle = JSON.parse(JSON.stringify({
@@ -2512,8 +2559,7 @@
             if (Array.isArray(parsed.saved)) {
               const existing = loadSavedMenus();
               const merged = [...parsed.saved, ...existing].slice(0, 20);
-              localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(merged));
-              renderSavedMenus();
+              if (persistSavedMenus(merged)) renderSavedMenus();
             }
             if (parsed.current && Array.isArray(parsed.current.sections)) {
               state = migratePages(parsed.current);
