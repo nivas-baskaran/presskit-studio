@@ -249,7 +249,7 @@
 
 .item-sub-line {
   display: grid;
-  grid-template-columns: 1fr 94px;
+  grid-template-columns: 1fr 116px;
   gap: 6px;
 }
 

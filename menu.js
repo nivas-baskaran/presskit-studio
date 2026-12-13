@@ -55,12 +55,22 @@
 
   const TAG_STYLES = {
     '': { label: 'No Tag', color: '' },
-    'Trending': { label: 'Trending (Red)', color: '#DC2626' },
-    'Viral': { label: 'Viral (Red)', color: '#E11D48' },
-    'Bestseller': { label: 'Bestseller (Gold)', color: '#B45309' },
-    'New': { label: 'New (Plum)', color: '#7C3AED' },
-    'Warm': { label: 'Warm (Orange)', color: '#EA580C' },
+    'Crowd Favourite': { label: 'Crowd Favourite', color: '#D97706' },
+    'Bestseller': { label: 'Bestseller', color: '#B45309' },
+    'Must Try': { label: 'Must Try', color: '#DC2626' },
+    'Trending': { label: 'Trending', color: '#DC2626' },
+    'Viral': { label: 'Viral', color: '#E11D48' },
+    'Signature': { label: 'Signature', color: '#4338CA' },
     "Chef's Special": { label: "Chef's Special", color: '#0F766E' },
+    'House Special': { label: 'House Special', color: '#0D9488' },
+    'New': { label: 'New', color: '#7C3AED' },
+    'Warm': { label: 'Warm', color: '#EA580C' },
+    'Spicy': { label: 'Spicy', color: '#C2410C' },
+    'Homemade': { label: 'Homemade', color: '#15803D' },
+    'Sugar-Free': { label: 'Sugar-Free', color: '#059669' },
+    'Seasonal': { label: 'Seasonal', color: '#0284C7' },
+    'Limited': { label: 'Limited', color: '#9333EA' },
+    'Combo': { label: 'Combo', color: '#2563EB' },
   };
 
   const ICON_PATHS = {
