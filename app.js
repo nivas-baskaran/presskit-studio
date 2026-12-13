@@ -1954,7 +1954,7 @@ function renderStickerCanvas(container, layersOverride = null, interactive = tru
       rotHandle.title = 'Drag to rotate (Shift = 15° snap)';
       el.append(stem, rotHandle);
 
-      ['nw', 'ne', 'sw', 'se', 'w', 'e'].forEach((dir) => {
+      ['nw', 'n', 'ne', 'e', 'sw', 's', 'se', 'w'].forEach((dir) => {
         const h = document.createElement('div');
         h.className = `resize-handle ${dir}`;
         h.dataset.handle = dir;

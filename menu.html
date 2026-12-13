@@ -235,9 +235,13 @@
                 <div class="rot-stem"></div>
                 <button type="button" class="handle handle-rot" data-handle="rot" title="Drag to rotate">⟳</button>
                 <div class="handle handle-nw" data-handle="nw"></div>
+                <div class="handle handle-n" data-handle="n" title="Drag to resize height"></div>
                 <div class="handle handle-ne" data-handle="ne"></div>
+                <div class="handle handle-e" data-handle="e" title="Drag to widen or narrow"></div>
                 <div class="handle handle-sw" data-handle="sw"></div>
+                <div class="handle handle-s" data-handle="s" title="Drag to resize height"></div>
                 <div class="handle handle-se" data-handle="se"></div>
+                <div class="handle handle-w" data-handle="w" title="Drag to widen or narrow"></div>
               </div>
             </div>
           </div>
@@ -350,6 +354,17 @@
             <input type="range" id="inspScale" min="30" max="300" step="5" value="100" />
           </div>
 
+          <div class="field-row-2">
+            <div class="field-group">
+              <label for="inspScaleX">Width (%)</label>
+              <input type="number" id="inspScaleX" min="25" max="300" step="5" value="100" />
+            </div>
+            <div class="field-group">
+              <label for="inspScaleY">Height (%)</label>
+              <input type="number" id="inspScaleY" min="25" max="300" step="5" value="100" />
+            </div>
+          </div>
+
           <div class="field-group">
             <label for="inspRot">Rotation (<span id="inspRotVal">0°</span>)</label>
             <input type="range" id="inspRot" min="-180" max="180" step="1" value="0" />
@@ -404,8 +419,70 @@
                 <input type="color" id="inspIconColor" />
               </div>
               <div class="field-group" id="inspFontSizeWrap">
-                <label for="inspFontSize">Size (px)</label>
-                <input type="number" id="inspFontSize" min="8" max="160" step="1" />
+                <label for="inspFontSize" id="inspFontSizeLabel">Size (px)</label>
+                <input type="number" id="inspFontSize" min="6" max="160" step="0.5" />
+              </div>
+            </div>
+            <div class="field-row-2" id="inspFontGranularRow">
+              <div class="field-group">
+                <label for="inspFontWeight">Weight</label>
+                <select id="inspFontWeight">
+                  <option value="">Default</option>
+                  <option value="400">Regular (400)</option>
+                  <option value="500">Medium (500)</option>
+                  <option value="600">Semi-Bold (600)</option>
+                  <option value="700">Bold (700)</option>
+                  <option value="800">Extra Bold (800)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="inspLetterSpacing">Spacing (px)</label>
+                <input type="number" id="inspLetterSpacing" min="-2" max="24" step="0.5" value="0" />
+              </div>
+            </div>
+            <div id="inspSectionTypoGroup" class="nested-fields" hidden>
+              <div class="field-group">
+                <label for="inspSecHeadFont">Heading Font</label>
+                <select id="inspSecHeadFont">
+                  <option value="">Theme / Element Default</option>
+                  <option value="'Poppins', sans-serif">Poppins</option>
+                  <option value="'DM Sans', sans-serif">DM Sans</option>
+                  <option value="'Playfair Display', serif">Playfair Display</option>
+                  <option value="'Cormorant Garamond', serif">Cormorant Garamond</option>
+                  <option value="'Cinzel', serif">Cinzel</option>
+                  <option value="'Lora', serif">Lora</option>
+                  <option value="'Great Vibes', cursive">Great Vibes</option>
+                </select>
+              </div>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inspSecHeadSize">Heading Size (px)</label>
+                  <input type="number" id="inspSecHeadSize" min="8" max="64" step="0.5" />
+                </div>
+                <div class="field-group">
+                  <label for="inspSecHeadColor">Heading Color</label>
+                  <input type="color" id="inspSecHeadColor" />
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inspSecPriceSize">Price Size (px)</label>
+                  <input type="number" id="inspSecPriceSize" min="8" max="48" step="0.5" />
+                </div>
+                <div class="field-group">
+                  <label for="inspSecNoteSize">Note Size (px)</label>
+                  <input type="number" id="inspSecNoteSize" min="6" max="36" step="0.5" />
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inspSecItemGap">Row Spacing</label>
+                  <input type="number" id="inspSecItemGap" min="0.6" max="2.2" step="0.05" value="1" />
+                </div>
+                <div class="field-group">
+                  <label for="inspSecPadding">Card Padding</label>
+                  <input type="number" id="inspSecPadding" min="4" max="40" step="1" value="14" />
+                </div>
               </div>
             </div>
             <div class="field-row-2" id="inspTextStyleRow">

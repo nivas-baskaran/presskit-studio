@@ -1095,6 +1095,20 @@ body {
   cursor: ew-resize;
 }
 
+.resize-handle.n {
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+}
+
+.resize-handle.s {
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+}
+
 .rotate-stem {
   position: absolute;
   top: -14px;

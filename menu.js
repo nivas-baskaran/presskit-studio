@@ -270,6 +270,8 @@
     inspY: document.getElementById('inspY'),
     inspScale: document.getElementById('inspScale'),
     inspScaleVal: document.getElementById('inspScaleVal'),
+    inspScaleX: document.getElementById('inspScaleX'),
+    inspScaleY: document.getElementById('inspScaleY'),
     inspRot: document.getElementById('inspRot'),
     inspRotVal: document.getElementById('inspRotVal'),
     inspOpacity: document.getElementById('inspOpacity'),
@@ -288,7 +290,19 @@
     inspFontFamilyWrap: document.getElementById('inspFontFamilyWrap'),
     inspFontFamily: document.getElementById('inspFontFamily'),
     inspFontSizeWrap: document.getElementById('inspFontSizeWrap'),
+    inspFontSizeLabel: document.getElementById('inspFontSizeLabel'),
     inspFontSize: document.getElementById('inspFontSize'),
+    inspFontGranularRow: document.getElementById('inspFontGranularRow'),
+    inspFontWeight: document.getElementById('inspFontWeight'),
+    inspLetterSpacing: document.getElementById('inspLetterSpacing'),
+    inspSectionTypoGroup: document.getElementById('inspSectionTypoGroup'),
+    inspSecHeadFont: document.getElementById('inspSecHeadFont'),
+    inspSecHeadSize: document.getElementById('inspSecHeadSize'),
+    inspSecHeadColor: document.getElementById('inspSecHeadColor'),
+    inspSecPriceSize: document.getElementById('inspSecPriceSize'),
+    inspSecNoteSize: document.getElementById('inspSecNoteSize'),
+    inspSecItemGap: document.getElementById('inspSecItemGap'),
+    inspSecPadding: document.getElementById('inspSecPadding'),
     inspTextStyleRow: document.getElementById('inspTextStyleRow'),
     inspUppercaseCheck: document.getElementById('inspUppercaseCheck'),
     inspShadowCheck: document.getElementById('inspShadowCheck'),
@@ -426,16 +440,25 @@
     return state.transforms[id];
   }
 
+  function textTypoAttrs(t, defaultWeight, defaultLs = 0) {
+    const fw = (t && t.fontWeight) ? t.fontWeight : defaultWeight;
+    const ls = (t && t.letterSpacing != null && t.letterSpacing !== '') ? Number(t.letterSpacing) : defaultLs;
+    return `font-weight="${fw}"${ls ? ` letter-spacing="${ls}"` : ''}`;
+  }
+
   function wrapTransform(id, cx, cy, w, h, innerSvg) {
     baseBounds[id] = { cx, cy, x: cx - w / 2, y: cy - h / 2, w, h };
     const t = getTransform(id);
     if (t.hidden) return '';
     const dx = t.dx || 0;
     const dy = t.dy || 0;
+    const isSec = id.startsWith('sec_');
     const sc = t.scale ?? 1;
+    const sx = isSec ? sc : (t.scaleX ?? sc);
+    const sy = isSec ? sc : (t.scaleY ?? sc);
     const rot = t.rot || 0;
     const op = t.opacity ?? 1;
-    const tf = `translate(${dx} ${dy}) translate(${cx} ${cy}) rotate(${rot}) scale(${sc}) translate(${-cx} ${-cy})`;
+    const tf = `translate(${dx} ${dy}) translate(${cx} ${cy}) rotate(${rot}) scale(${sx} ${sy}) translate(${-cx} ${-cy})`;
     return `<g data-el-id="${esc(id)}" transform="${tf}" opacity="${op}">${innerSvg}</g>`;
   }
 
@@ -821,9 +844,14 @@
 
     el.inspX.value = Math.round(t.dx || 0);
     el.inspY.value = Math.round(t.dy || 0);
+    const isSec = selectedId.startsWith('sec_');
     const scPct = Math.round((t.scale ?? 1) * 100);
+    const sxPct = Math.round((t.scaleX ?? (isSec ? 1 : (t.scale ?? 1))) * 100);
+    const syPct = Math.round((t.scaleY ?? (isSec ? 1 : (t.scale ?? 1))) * 100);
     el.inspScale.value = scPct;
     el.inspScaleVal.textContent = `${scPct}%`;
+    el.inspScaleX.value = sxPct;
+    el.inspScaleY.value = syPct;
     const rot = Math.round(t.rot || 0);
     el.inspRot.value = rot;
     el.inspRotVal.textContent = `${rot}°`;
@@ -866,8 +894,28 @@
     if (selectedId === 'footerBar') el.inspIconColor.value = t.iconColor || '#25D366';
 
     el.inspFontSizeWrap.hidden = !(isTxt || (isCustom && custom.type === 'icon'));
-    const defaultFs = selectedId === 'watermark' ? 88 : (selectedId === 'sideTagline' ? 13 : (selectedId === 'brandTitle' ? 16 : (selectedId.startsWith('sec_') ? 15 : ((isCustom && custom.type === 'icon') ? 48 : 20))));
+    if (el.inspFontSizeLabel) el.inspFontSizeLabel.textContent = isSec ? 'Item Size (px)' : 'Size (px)';
+    const defaultFs = selectedId === 'watermark' ? 88 : (selectedId === 'sideTagline' ? 13 : (selectedId === 'brandTitle' ? 16 : (isSec ? 14.5 : ((isCustom && custom.type === 'icon') ? 48 : 20))));
     el.inspFontSize.value = t.fontSize || defaultFs;
+
+    if (el.inspFontGranularRow) {
+      el.inspFontGranularRow.hidden = !isTxt;
+      el.inspFontWeight.value = t.fontWeight || '';
+      el.inspLetterSpacing.value = t.letterSpacing != null ? t.letterSpacing : (selectedId === 'watermark' ? 14 : (selectedId === 'sideTagline' ? 4 : 0));
+    }
+
+    if (el.inspSectionTypoGroup) {
+      el.inspSectionTypoGroup.hidden = !isSec;
+      if (isSec) {
+        el.inspSecHeadFont.value = t.secHeadFont || '';
+        el.inspSecHeadSize.value = t.secHeadSize || 18;
+        el.inspSecHeadColor.value = t.secHeadColor || state.colors.accent;
+        el.inspSecPriceSize.value = t.secPriceSize || 15;
+        el.inspSecNoteSize.value = t.secNoteSize || 10.5;
+        el.inspSecItemGap.value = t.secItemGap ?? 1;
+        el.inspSecPadding.value = t.secPadding ?? 14;
+      }
+    }
 
     el.inspTextStyleRow.hidden = !isTxt;
     el.inspUppercaseCheck.checked = Boolean(t.uppercase);
@@ -955,9 +1003,12 @@
     }
     const b = baseBounds[selectedId];
     const t = getTransform(selectedId);
+    const isSec = selectedId.startsWith('sec_');
     const sc = t.scale ?? 1;
-    const w = b.w * sc;
-    const h = b.h * sc;
+    const sx = isSec ? sc : (t.scaleX ?? sc);
+    const sy = isSec ? sc : (t.scaleY ?? sc);
+    const w = b.w * sx;
+    const h = b.h * sy;
     const cx = b.cx + (t.dx || 0);
     const cy = b.cy + (t.dy || 0);
 
@@ -1119,7 +1170,7 @@
         w = Math.max(80, txt.length * fs * 0.58);
         h = fs * 1.3;
         const sh = c.shadow ? 'filter="drop-shadow(0 2px 4px rgba(0,0,0,0.22))"' : '';
-        inner = `<text x="${cx}" y="${cy}" font-family="${c.fontFamily || fonts.heading}" font-size="${fs}" font-weight="700" fill="${c.color}" text-anchor="middle" dominant-baseline="central" ${sh}>${esc(txt)}</text>`;
+        inner = `<text x="${cx}" y="${cy}" font-family="${c.fontFamily || fonts.heading}" font-size="${fs}" ${textTypoAttrs(c, '700')} fill="${c.color}" text-anchor="middle" dominant-baseline="central" ${sh}>${esc(txt)}</text>`;
       } else if (c.type === 'badge') {
         const fs = c.fontSize || 14;
         const rawTxt = c.text || 'SPECIAL OFFER';
@@ -1129,7 +1180,7 @@
         const sh = c.shadow ? 'filter="drop-shadow(0 3px 6px rgba(0,0,0,0.18))"' : '';
         inner = `
           <rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${c.color}" ${sh}/>
-          <text x="${cx}" y="${cy}" font-family="${c.fontFamily || fonts.body}" font-size="${fs}" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">${esc(txt)}</text>
+          <text x="${cx}" y="${cy}" font-family="${c.fontFamily || fonts.body}" font-size="${fs}" ${textTypoAttrs(c, '700')} fill="#ffffff" text-anchor="middle" dominant-baseline="central">${esc(txt)}</text>
         `;
       } else if (c.type === 'veg' || c.type === 'nonveg') {
         const isNonVeg = c.type === 'nonveg';
@@ -1160,7 +1211,7 @@
         const anchor = showIcon ? 'start' : 'middle';
         inner = `
           ${iconSvg}
-          <text x="${tx}" y="${cy}" font-family="${c.fontFamily || fonts.body}" font-size="${fs}" font-weight="700" fill="${c.color}" text-anchor="${anchor}" dominant-baseline="central" ${sh}>${esc(txt)}</text>
+          <text x="${tx}" y="${cy}" font-family="${c.fontFamily || fonts.body}" font-size="${fs}" ${textTypoAttrs(c, '700')} fill="${c.color}" text-anchor="${anchor}" dominant-baseline="central" ${sh}>${esc(txt)}</text>
         `;
       } else if (c.type === 'circle') {
         w = c.w || 220; h = c.h || 220;
@@ -1243,7 +1294,7 @@
       const wmY = (H - footerH) / 2;
       const wmSize = tWm.fontSize || Math.min(92, Math.round(H * 0.11));
       const wmColor = tWm.color ? hexToRgba(tWm.color, 0.22) : hexToRgba(primary, 0.16);
-      const inner = `<text x="${wmX}" y="${wmY}" font-family="${tWm.fontFamily || fonts.heading}" font-size="${wmSize}" font-weight="800" letter-spacing="14" fill="${wmColor}" text-anchor="middle" dominant-baseline="central" transform="rotate(90 ${wmX} ${wmY})">MENU</text>`;
+      const inner = `<text x="${wmX}" y="${wmY}" font-family="${tWm.fontFamily || fonts.heading}" font-size="${wmSize}" ${textTypoAttrs(tWm, '800', 14)} fill="${wmColor}" text-anchor="middle" dominant-baseline="central" transform="rotate(90 ${wmX} ${wmY})">MENU</text>`;
       svg += wrapTransform('watermark', wmX, wmY, wmSize * 1.1, H * 0.55, inner);
     }
 
@@ -1253,7 +1304,7 @@
       const stTxt = tSt.uppercase ? state.decor.sideTagline.toUpperCase() : state.decor.sideTagline;
       const stSize = tSt.fontSize || 13;
       const stSh = tSt.shadow ? 'filter="drop-shadow(0 1px 2px rgba(0,0,0,0.25))"' : '';
-      const inner = `<text x="${stX}" y="${stY}" font-family="${tSt.fontFamily || fonts.heading}" font-size="${stSize}" font-weight="700" letter-spacing="4" fill="${tSt.color || primary}" text-anchor="middle" dominant-baseline="central" transform="rotate(90 ${stX} ${stY})" ${stSh}>${esc(stTxt)}</text>`;
+      const inner = `<text x="${stX}" y="${stY}" font-family="${tSt.fontFamily || fonts.heading}" font-size="${stSize}" ${textTypoAttrs(tSt, '700', 4)} fill="${tSt.color || primary}" text-anchor="middle" dominant-baseline="central" transform="rotate(90 ${stX} ${stY})" ${stSh}>${esc(stTxt)}</text>`;
       svg += wrapTransform('sideTagline', stX, stY, 26, Math.max(120, stTxt.length * 10), inner);
     }
 
@@ -1286,7 +1337,7 @@
       const btName = tBt.uppercase ? state.brand.name.toUpperCase() : state.brand.name;
       const btSh = tBt.shadow ? 'filter="drop-shadow(0 2px 4px rgba(0,0,0,0.22))"' : '';
       const titleInner = `<rect x="${centerX - pillW / 2}" y="${nameY - 22}" width="${pillW}" height="34" rx="17" fill="${btBg}" ${btSh}/>` +
-        `<text x="${centerX}" y="${nameY - 5}" font-family="${btFont}" font-size="${btSize}" font-weight="700" fill="${btTxtColor}" text-anchor="middle" dominant-baseline="central">${esc(btName)}</text>` +
+        `<text x="${centerX}" y="${nameY - 5}" font-family="${btFont}" font-size="${btSize}" ${textTypoAttrs(tBt, '700')} fill="${btTxtColor}" text-anchor="middle" dominant-baseline="central">${esc(btName)}</text>` +
         (state.brand.tagline ? `<text x="${centerX}" y="${nameY + 24}" font-family="${tBt.fontFamily || fonts.body}" font-size="11.5" font-weight="500" fill="${subtleText}" text-anchor="middle">${esc(state.brand.tagline)}</text>` : '');
       svg += wrapTransform('brandTitle', centerX, nameY + 4, pillW, 56, titleInner);
 
@@ -1317,7 +1368,7 @@
       const textX = logoCx + logoR + 18;
       const tBtP = getTransform('brandTitle');
       const btNameP = tBtP.uppercase ? state.brand.name.toUpperCase() : state.brand.name;
-      const titleInner = `<text x="${textX}" y="${logoCy - 6}" font-family="${tBtP.fontFamily || fonts.heading}" font-size="${tBtP.fontSize || 26}" font-weight="700" fill="${tBtP.color || primary}">${esc(btNameP)}</text>` +
+      const titleInner = `<text x="${textX}" y="${logoCy - 6}" font-family="${tBtP.fontFamily || fonts.heading}" font-size="${tBtP.fontSize || 26}" ${textTypoAttrs(tBtP, '700')} fill="${tBtP.color || primary}">${esc(btNameP)}</text>` +
         (state.brand.tagline ? `<text x="${textX}" y="${logoCy + 18}" font-family="${tBtP.fontFamily || fonts.body}" font-size="13" font-weight="500" fill="${subtleText}">${esc(state.brand.tagline)}</text>` : '');
       svg += wrapTransform('brandTitle', textX + 120, logoCy + 4, 260, 52, titleInner);
 
@@ -1365,7 +1416,7 @@
           fInner += `<circle cx="${ix}" cy="${cy}" r="${iconR}" fill="${waColor}" stroke="#ffffff" stroke-width="1.2"/>`;
           fInner += `<path d="M ${ix - iconR * 0.35} ${cy - iconR * 0.35} Q ${ix - iconR * 0.4} ${cy + iconR * 0.1} ${ix + iconR * 0.35} ${cy + iconR * 0.35}" fill="none" stroke="#ffffff" stroke-width="${Math.max(1.5, iconR * 0.22)}" stroke-linecap="round"/>`;
         }
-        fInner += `<text x="${showFtIcons ? (px + iconR * 0.5) : px}" y="${cy}" font-family="${ftFont}" font-size="${ftSize}" font-weight="600" fill="${ftColor}" text-anchor="middle" dominant-baseline="central">${esc(state.decor.footerPhone)}</text>`;
+        fInner += `<text x="${showFtIcons ? (px + iconR * 0.5) : px}" y="${cy}" font-family="${ftFont}" font-size="${ftSize}" ${textTypoAttrs(tFt, '600')} fill="${ftColor}" text-anchor="middle" dominant-baseline="central">${esc(state.decor.footerPhone)}</text>`;
       }
       if (state.decor.footerHandle) {
         const hx = W * 0.7;
@@ -1376,7 +1427,7 @@
           fInner += `<rect x="${ix - iconR * 0.42}" y="${cy - iconR * 0.42}" width="${iconR * 0.84}" height="${iconR * 0.84}" rx="${iconR * 0.25}" fill="none" stroke="#ffffff" stroke-width="${Math.max(1.3, iconR * 0.15)}"/>`;
           fInner += `<circle cx="${ix}" cy="${cy}" r="${iconR * 0.2}" fill="none" stroke="#ffffff" stroke-width="${Math.max(1.2, iconR * 0.14)}"/>`;
         }
-        fInner += `<text x="${showFtIcons ? (hx + iconR * 0.5) : hx}" y="${cy}" font-family="${ftFont}" font-size="${ftSize}" font-weight="600" fill="${ftColor}" text-anchor="middle" dominant-baseline="central">${esc(state.decor.footerHandle)}</text>`;
+        fInner += `<text x="${showFtIcons ? (hx + iconR * 0.5) : hx}" y="${cy}" font-family="${ftFont}" font-size="${ftSize}" ${textTypoAttrs(tFt, '600')} fill="${ftColor}" text-anchor="middle" dominant-baseline="central">${esc(state.decor.footerHandle)}</text>`;
       }
       svg += wrapTransform('footerBar', W / 2, fy + footerH / 2, W, footerH, fInner);
     }
@@ -1576,44 +1627,53 @@
 
       colSecs.forEach((sec) => {
         const tSec = getTransform('sec_' + sec.id);
-        const secHeadFont = tSec.fontFamily || style.fonts.heading;
+        const secW = colW * (tSec.scaleX ?? 1);
+        const secX = cx + (colW - secW) / 2;
+        const secHeadFont = tSec.secHeadFont || tSec.fontFamily || style.fonts.heading;
         const secBodyFont = tSec.fontFamily || style.fonts.body;
         const secCardFill = tSec.bgColor || style.cardBg;
         const secTextColor = tSec.color || style.text;
+        const secHeadColor = tSec.secHeadColor || style.accent;
+        const headFs = (tSec.secHeadSize || 18) * s;
         const itemScale = tSec.fontSize ? (tSec.fontSize / 14.5) : 1;
+        const itemFs = (tSec.fontSize || 14.5) * s;
+        const priceFs = (tSec.secPriceSize || (15 * itemScale)) * s;
+        const noteFs = (tSec.secNoteSize || (10.5 * itemScale)) * s;
+        const rowMult = (tSec.secItemGap ?? 1) * (tSec.scaleY ?? 1);
+        const secSh = tSec.shadow ? 'filter="drop-shadow(0 1px 2px rgba(0,0,0,0.2))"' : '';
 
         let secSvg = '';
         let headerExtraH = 0;
         if (sec.badge) {
-          const bw = Math.min(colW * 0.44, sec.badge.length * 6.5 * s + 22);
-          const approxTitleW = sec.title.length * 11 * s;
-          if (bw + approxTitleW + 24 <= colW) {
-            const titleCx = cx + bw + 10 + (colW - bw - 10) / 2;
-            secSvg += `<rect x="${cx}" y="${cy + 2 * s}" width="${bw}" height="${20 * s}" rx="${10 * s}" fill="${hexToRgba(style.accent, 0.14)}" stroke="${style.accent}" stroke-width="1"/>`;
-            secSvg += `<text x="${cx + bw / 2}" y="${cy + 12 * s}" font-family="${secBodyFont}" font-size="${(9.5 * s).toFixed(1)}" font-weight="700" fill="${style.accent}" text-anchor="middle" dominant-baseline="central">${esc(sec.badge)}</text>`;
-            secSvg += `<text x="${titleCx}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${(18 * s).toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${style.accent}" text-anchor="middle">${esc(sec.title.toUpperCase())}</text>`;
+          const bw = Math.min(secW * 0.44, sec.badge.length * 6.5 * s + 22);
+          const approxTitleW = sec.title.length * (headFs * 0.61);
+          if (bw + approxTitleW + 24 <= secW) {
+            const titleCx = secX + bw + 10 + (secW - bw - 10) / 2;
+            secSvg += `<rect x="${secX}" y="${cy + 2 * s}" width="${bw}" height="${20 * s}" rx="${10 * s}" fill="${hexToRgba(secHeadColor, 0.14)}" stroke="${secHeadColor}" stroke-width="1"/>`;
+            secSvg += `<text x="${secX + bw / 2}" y="${cy + 12 * s}" font-family="${secBodyFont}" font-size="${(9.5 * s).toFixed(1)}" font-weight="700" fill="${secHeadColor}" text-anchor="middle" dominant-baseline="central">${esc(sec.badge)}</text>`;
+            secSvg += `<text x="${titleCx}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${headFs.toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${secHeadColor}" text-anchor="middle" ${secSh}>${esc(sec.title.toUpperCase())}</text>`;
           } else {
             headerExtraH = 22 * s;
-            const bx = cx + (colW - bw) / 2;
-            secSvg += `<text x="${cx + colW / 2}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${(17 * s).toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${style.accent}" text-anchor="middle">${esc(sec.title.toUpperCase())}</text>`;
-            secSvg += `<rect x="${bx}" y="${cy + 22 * s}" width="${bw}" height="${19 * s}" rx="${9.5 * s}" fill="${hexToRgba(style.accent, 0.14)}" stroke="${style.accent}" stroke-width="1"/>`;
-            secSvg += `<text x="${cx + colW / 2}" y="${cy + 31.5 * s}" font-family="${secBodyFont}" font-size="${(9.2 * s).toFixed(1)}" font-weight="700" fill="${style.accent}" text-anchor="middle" dominant-baseline="central">${esc(sec.badge)}</text>`;
+            const bx = secX + (secW - bw) / 2;
+            secSvg += `<text x="${secX + secW / 2}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${Math.max(10, headFs - s).toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${secHeadColor}" text-anchor="middle" ${secSh}>${esc(sec.title.toUpperCase())}</text>`;
+            secSvg += `<rect x="${bx}" y="${cy + 22 * s}" width="${bw}" height="${19 * s}" rx="${9.5 * s}" fill="${hexToRgba(secHeadColor, 0.14)}" stroke="${secHeadColor}" stroke-width="1"/>`;
+            secSvg += `<text x="${secX + secW / 2}" y="${cy + 31.5 * s}" font-family="${secBodyFont}" font-size="${(9.2 * s).toFixed(1)}" font-weight="700" fill="${secHeadColor}" text-anchor="middle" dominant-baseline="central">${esc(sec.badge)}</text>`;
           }
         } else {
-          secSvg += `<text x="${cx + colW / 2}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${(18 * s).toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${style.accent}" text-anchor="middle">${esc(sec.title.toUpperCase())}</text>`;
+          secSvg += `<text x="${secX + secW / 2}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${headFs.toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${secHeadColor}" text-anchor="middle" ${secSh}>${esc(sec.title.toUpperCase())}</text>`;
         }
 
         const cardTop = cy + 28 * s + headerExtraH;
-        const padY = 14 * s;
-        const itemsH = sec.visibleItems.reduce((sum, it) => sum + (it.note ? 38 : 26) * s, 0);
+        const padY = (tSec.secPadding ?? 14) * s * (tSec.scaleY ?? 1);
+        const itemsH = sec.visibleItems.reduce((sum, it) => sum + (it.note ? 38 : 26) * s * rowMult, 0);
         const cardH = Math.max(40 * s, itemsH + padY * 1.6);
 
         if (state.cardStyle === 'outline' || state.cardStyle === 'filled' || !state.cardStyle) {
-          secSvg += `<rect x="${cx}" y="${cardTop}" width="${colW}" height="${cardH}" rx="${12 * s}" fill="${secCardFill}" stroke="${style.cardBorder}" stroke-width="1.3"/>`;
-          const spX = cx + colW - 2 * s, spY = cardTop + 2 * s;
+          secSvg += `<rect x="${secX}" y="${cardTop}" width="${secW}" height="${cardH}" rx="${12 * s}" fill="${secCardFill}" stroke="${style.cardBorder}" stroke-width="1.3"/>`;
+          const spX = secX + secW - 2 * s, spY = cardTop + 2 * s;
           secSvg += `<path d="M ${spX} ${spY - 10 * s} Q ${spX} ${spY} ${spX + 10 * s} ${spY} Q ${spX} ${spY} ${spX} ${spY + 10 * s} Q ${spX} ${spY} ${spX - 10 * s} ${spY} Q ${spX} ${spY} ${spX} ${spY - 10 * s} Z" fill="${hexToRgba(style.primary, 0.35)}"/>`;
         } else if (state.cardStyle === 'minimal') {
-          secSvg += `<line x1="${cx}" y1="${cardTop}" x2="${cx + colW}" y2="${cardTop}" stroke="${style.cardBorder}" stroke-width="1.5"/>`;
+          secSvg += `<line x1="${secX}" y1="${cardTop}" x2="${secX + secW}" y2="${cardTop}" stroke="${style.cardBorder}" stroke-width="1.5"/>`;
         }
 
         let iy = cardTop + padY + 8 * s;
@@ -1622,7 +1682,7 @@
           const strike = item.soldOut ? 'text-decoration="line-through"' : '';
           secSvg += `<g opacity="${op}">`;
 
-          let nameX = cx + 16 * s;
+          let nameX = secX + 16 * s;
           if (item.thumb) {
             const tr = 9 * s;
             const tcx = nameX + tr;
@@ -1639,19 +1699,18 @@
             nameX += 16 * s;
           }
 
-          const fontSize = (14.5 * s * itemScale).toFixed(1);
           const dispName = tSec.uppercase ? item.name.toUpperCase() : item.name;
-          secSvg += `<text x="${nameX}" y="${iy}" font-family="${secBodyFont}" font-size="${fontSize}" font-weight="600" fill="${secTextColor}" ${strike}>`;
+          secSvg += `<text x="${nameX}" y="${iy}" font-family="${secBodyFont}" font-size="${itemFs.toFixed(1)}" ${textTypoAttrs(tSec, '600')} fill="${secTextColor}" ${strike}>`;
           if (item.tag && TAG_STYLES[item.tag]) {
             secSvg += `<tspan fill="${TAG_STYLES[item.tag].color || style.accent}" font-weight="800">${esc(item.tag)} </tspan>`;
           }
           secSvg += `${esc(dispName)}</text>`;
 
-          const priceX = cx + colW - 16 * s;
+          const priceX = secX + secW - 16 * s;
           if (state.leaderStyle && state.leaderStyle !== 'none' && !item.soldOut && item.price) {
-            const approxNameW = (dispName.length + (item.tag ? item.tag.length + 1 : 0)) * 7.6 * s * itemScale;
+            const approxNameW = (dispName.length + (item.tag ? item.tag.length + 1 : 0)) * (itemFs * 0.52);
             const lx1 = Math.min(priceX - 50 * s, nameX + approxNameW + 10 * s);
-            const lx2 = priceX - (item.price.length * 8.5 * s + 18 * s);
+            const lx2 = priceX - (item.price.length * (priceFs * 0.57) + 18 * s);
             if (lx2 > lx1 + 14) {
               const dash = state.leaderStyle === 'dotted' ? '2 4' : '5 4';
               secSvg += `<line x1="${lx1}" y1="${iy - 3 * s}" x2="${lx2}" y2="${iy - 3 * s}" stroke="${hexToRgba(secTextColor, 0.25)}" stroke-width="1.2" stroke-dasharray="${dash}"/>`;
@@ -1661,18 +1720,18 @@
           if (item.soldOut) {
             secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${(11.5 * s * itemScale).toFixed(1)}" font-weight="700" fill="#B45309" text-anchor="end">SOLD OUT</text>`;
           } else if (item.price) {
-            secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${(15 * s * itemScale).toFixed(1)}" font-weight="700" fill="${secTextColor}" text-anchor="end">${esc(style.currency)}${esc(item.price)}</text>`;
+            secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${priceFs.toFixed(1)}" font-weight="700" fill="${secTextColor}" text-anchor="end">${esc(style.currency)}${esc(item.price)}</text>`;
           }
 
           if (item.note) {
-            secSvg += `<text x="${nameX}" y="${iy + 13 * s}" font-family="${secBodyFont}" font-size="${(10.5 * s).toFixed(1)}" font-weight="500" fill="${style.subtleText}">${esc(item.note)}</text>`;
+            secSvg += `<text x="${nameX}" y="${iy + Math.max(11, itemFs * 0.85)}" font-family="${secBodyFont}" font-size="${noteFs.toFixed(1)}" font-weight="500" fill="${style.subtleText}">${esc(item.note)}</text>`;
           }
           secSvg += `</g>`;
-          iy += (item.note ? 38 : 26) * s;
+          iy += (item.note ? 38 : 26) * s * rowMult;
         });
 
         const totalH = (cardTop - cy) + cardH;
-        out += wrapTransform('sec_' + sec.id, cx + colW / 2, cy + totalH / 2, colW, totalH, secSvg);
+        out += wrapTransform('sec_' + sec.id, secX + secW / 2, cy + totalH / 2, secW, totalH, secSvg);
         cy = cardTop + cardH + 18 * s;
       });
     });
@@ -1682,8 +1741,8 @@
 
   /* ======================== INTERACTIVE DRAG / SCALE / ROTATE ======================== */
   function initCanvasInteractions() {
-    let dragMode = null; // 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'rot'
-    let startX = 0, startY = 0, startDx = 0, startDy = 0, startScale = 1, startRot = 0;
+    let dragMode = null; // 'move' | 'nw' | 'n' | 'ne' | 'e' | 'sw' | 's' | 'se' | 'w' | 'rot'
+    let startX = 0, startY = 0, startDx = 0, startDy = 0, startScale = 1, startScaleX = 1, startScaleY = 1, startRot = 0;
 
     el.artboard.addEventListener('pointerdown', (e) => {
       const target = e.target.closest('[data-el-id]');
@@ -1719,6 +1778,9 @@
       startX = e.clientX;
       startY = e.clientY;
       startScale = t.scale ?? 1;
+      const isSec = selectedId.startsWith('sec_');
+      startScaleX = t.scaleX ?? (isSec ? 1 : startScale);
+      startScaleY = t.scaleY ?? (isSec ? 1 : startScale);
       startRot = t.rot || 0;
       handle.setPointerCapture?.(e.pointerId);
     });
@@ -1757,10 +1819,27 @@
         const cyScreen = rect.top + (b.cy + (t.dy || 0)) * currentScale;
         const angle = Math.atan2(e.clientY - cyScreen, e.clientX - cxScreen) * (180 / Math.PI) + 90;
         t.rot = Math.round(((angle + 180) % 360) - 180);
+      } else if (dragMode === 'e' || dragMode === 'w') {
+        const rad = ((t.rot || 0) * Math.PI) / 180;
+        const localDx = (e.clientX - startX) * Math.cos(rad) + (e.clientY - startY) * Math.sin(rad);
+        const sign = dragMode === 'w' ? -1 : 1;
+        const delta = (localDx * sign) / (Math.max(40, b.w / 2) * currentScale);
+        t.scaleX = Math.max(0.25, Math.min(3.0, +(startScaleX + delta).toFixed(2)));
+      } else if (dragMode === 'n' || dragMode === 's') {
+        const rad = ((t.rot || 0) * Math.PI) / 180;
+        const localDy = -(e.clientX - startX) * Math.sin(rad) + (e.clientY - startY) * Math.cos(rad);
+        const sign = dragMode === 'n' ? -1 : 1;
+        const delta = (localDy * sign) / (Math.max(30, b.h / 2) * currentScale);
+        t.scaleY = Math.max(0.25, Math.min(3.0, +(startScaleY + delta).toFixed(2)));
       } else {
         const delta = ((e.clientX - startX) + (e.clientY - startY)) / (200 * currentScale);
         const sign = (dragMode === 'nw' || dragMode === 'sw') ? -1 : 1;
-        t.scale = Math.max(0.4, Math.min(2.4, +(startScale + delta * sign).toFixed(2)));
+        const nextScale = Math.max(0.3, Math.min(3.0, +(startScale + delta * sign).toFixed(2)));
+        t.scale = nextScale;
+        if (!selectedId.startsWith('sec_')) {
+          t.scaleX = nextScale;
+          t.scaleY = nextScale;
+        }
       }
 
       renderMenuSvg();
@@ -2152,7 +2231,11 @@
       if (!selectedId) return;
       const t = getTransform(selectedId);
       t.dx = 0; t.dy = 0; t.scale = 1; t.rot = 0; t.opacity = 1;
-      delete t.color; delete t.bgColor; delete t.iconColor; delete t.fontFamily; delete t.fontSize; delete t.uppercase; delete t.shadow;
+      delete t.scaleX; delete t.scaleY;
+      delete t.color; delete t.bgColor; delete t.iconColor; delete t.fontFamily; delete t.fontSize;
+      delete t.fontWeight; delete t.letterSpacing; delete t.uppercase; delete t.shadow;
+      delete t.secHeadFont; delete t.secHeadSize; delete t.secHeadColor;
+      delete t.secPriceSize; delete t.secNoteSize; delete t.secItemGap; delete t.secPadding;
       saveState(true); renderMenuSvg(); updateInspectorUI();
     };
     el.inspDupBtn.onclick = () => {
@@ -2174,8 +2257,12 @@
         if (t.locked) return;
         const b = baseBounds[selectedId];
         const fmt = getPageFormat();
-        const hw = (b.w * (t.scale ?? 1)) / 2;
-        const hh = (b.h * (t.scale ?? 1)) / 2;
+        const isSec = selectedId.startsWith('sec_');
+        const sc = t.scale ?? 1;
+        const sx = isSec ? sc : (t.scaleX ?? sc);
+        const sy = isSec ? sc : (t.scaleY ?? sc);
+        const hw = (b.w * sx) / 2;
+        const hh = (b.h * sy) / 2;
         const dir = btn.dataset.align;
         if (dir === 'left') t.dx = Math.round(24 + hw - b.cx);
         if (dir === 'center') t.dx = Math.round(fmt.w / 2 - b.cx);
@@ -2192,8 +2279,27 @@
     el.inspScale.oninput = () => {
       if (!selectedId) return;
       const v = parseInt(el.inspScale.value, 10) / 100;
-      getTransform(selectedId).scale = v;
+      const t = getTransform(selectedId);
+      t.scale = v;
       el.inspScaleVal.textContent = `${Math.round(v * 100)}%`;
+      if (!selectedId.startsWith('sec_')) {
+        t.scaleX = v;
+        t.scaleY = v;
+        el.inspScaleX.value = Math.round(v * 100);
+        el.inspScaleY.value = Math.round(v * 100);
+      }
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspScaleX.oninput = () => {
+      if (!selectedId) return;
+      const v = Math.max(0.25, Math.min(3, (parseFloat(el.inspScaleX.value) || 100) / 100));
+      getTransform(selectedId).scaleX = v;
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspScaleY.oninput = () => {
+      if (!selectedId) return;
+      const v = Math.max(0.25, Math.min(3, (parseFloat(el.inspScaleY.value) || 100) / 100));
+      getTransform(selectedId).scaleY = v;
       renderMenuSvg(); updateSelectionOverlay();
     };
     el.inspRot.oninput = () => {
@@ -2210,7 +2316,7 @@
       el.inspOpacityVal.textContent = `${Math.round(v * 100)}%`;
       renderMenuSvg();
     };
-    [el.inspX, el.inspY, el.inspScale, el.inspRot, el.inspOpacity].forEach(inp => { inp.onchange = () => saveState(true); });
+    [el.inspX, el.inspY, el.inspScale, el.inspScaleX, el.inspScaleY, el.inspRot, el.inspOpacity].forEach(inp => { inp.onchange = () => saveState(true); });
 
     el.inspText.oninput = () => {
       if (!selectedId) return;
@@ -2255,10 +2361,62 @@
     el.inspIconColor.onchange = () => saveState(true);
     el.inspFontSize.oninput = () => {
       if (!selectedId) return;
-      getTransform(selectedId).fontSize = Math.max(8, parseInt(el.inspFontSize.value, 10) || 16);
+      getTransform(selectedId).fontSize = Math.max(6, parseFloat(el.inspFontSize.value) || 14.5);
       renderMenuSvg(); updateSelectionOverlay();
     };
     el.inspFontSize.onchange = () => saveState(true);
+    el.inspFontWeight.onchange = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).fontWeight = el.inspFontWeight.value;
+      saveState(true); renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspLetterSpacing.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).letterSpacing = parseFloat(el.inspLetterSpacing.value) || 0;
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspLetterSpacing.onchange = () => saveState(true);
+    el.inspSecHeadFont.onchange = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secHeadFont = el.inspSecHeadFont.value;
+      saveState(true); renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspSecHeadSize.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secHeadSize = Math.max(8, parseFloat(el.inspSecHeadSize.value) || 18);
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspSecHeadSize.onchange = () => saveState(true);
+    el.inspSecHeadColor.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secHeadColor = el.inspSecHeadColor.value;
+      renderMenuSvg();
+    };
+    el.inspSecHeadColor.onchange = () => saveState(true);
+    el.inspSecPriceSize.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secPriceSize = Math.max(8, parseFloat(el.inspSecPriceSize.value) || 15);
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspSecPriceSize.onchange = () => saveState(true);
+    el.inspSecNoteSize.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secNoteSize = Math.max(6, parseFloat(el.inspSecNoteSize.value) || 10.5);
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspSecNoteSize.onchange = () => saveState(true);
+    el.inspSecItemGap.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secItemGap = Math.max(0.6, Math.min(2.2, parseFloat(el.inspSecItemGap.value) || 1));
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspSecItemGap.onchange = () => saveState(true);
+    el.inspSecPadding.oninput = () => {
+      if (!selectedId) return;
+      getTransform(selectedId).secPadding = Math.max(4, Math.min(40, parseFloat(el.inspSecPadding.value) || 14));
+      renderMenuSvg(); updateSelectionOverlay();
+    };
+    el.inspSecPadding.onchange = () => saveState(true);
     el.inspUppercaseCheck.onchange = () => {
       if (!selectedId) return;
       getTransform(selectedId).uppercase = el.inspUppercaseCheck.checked;
