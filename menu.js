@@ -732,8 +732,26 @@
     img.src = dataUrl;
   }
 
+  let savedMenusCache = (() => {
+    try { return JSON.parse(localStorage.getItem(SAVED_MENUS_KEY) || '[]'); } catch (_) { return []; }
+  })();
+  let savedMenusDirty = false;
+
   function persistSavedMenus(list) {
     const trimmed = list.slice(0, 20);
+    savedMenusCache = trimmed;
+    savedMenusDirty = true;
+    if (window.SSSStorage) {
+      window.SSSStorage.set(SAVED_MENUS_KEY, trimmed).then((ok) => {
+        if (ok) {
+          try { localStorage.removeItem(SAVED_MENUS_KEY); } catch (_) { /* ignore */ }
+        } else {
+          try { localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(trimmed)); }
+          catch (_) { showToast('Storage error — use Export (.json) to back up'); }
+        }
+      });
+      return true;
+    }
     try {
       localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(trimmed));
       return true;
@@ -744,7 +762,7 @@
   }
 
   function loadSavedMenus() {
-    try { return JSON.parse(localStorage.getItem(SAVED_MENUS_KEY) || '[]'); } catch (_) { return []; }
+    return Array.isArray(savedMenusCache) ? savedMenusCache : [];
   }
 
   function renderSavedMenus() {
@@ -2763,6 +2781,14 @@
   /* ======================== INIT ======================== */
   renderSectionsUI();
   renderSavedMenus();
+  if (window.SSSStorage) {
+    window.SSSStorage.loadAndMigrate(SAVED_MENUS_KEY, []).then((list) => {
+      if (!savedMenusDirty && Array.isArray(list)) {
+        savedMenusCache = list;
+        renderSavedMenus();
+      }
+    });
+  }
   renderThemeGrid();
   syncRightPanel();
   bindEvents();

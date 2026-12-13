@@ -2687,12 +2687,17 @@ function renderAll(opts = {}) {
 // =====================================================
 // SAVED DESIGNS LIBRARY
 // =====================================================
-function getSavedDesigns() {
+let savedDesignsCache = (() => {
   try {
     return JSON.parse(localStorage.getItem(SAVED_DESIGNS_KEY) || '[]');
   } catch {
     return [];
   }
+})();
+let savedDesignsDirty = false;
+
+function getSavedDesigns() {
+  return Array.isArray(savedDesignsCache) ? savedDesignsCache : [];
 }
 
 function shrinkImageDataUrl(dataUrl, maxDim, quality, cb) {
@@ -2723,11 +2728,24 @@ function shrinkImageDataUrl(dataUrl, maxDim, quality, cb) {
 }
 
 function setSavedDesigns(list) {
-  try {
-    localStorage.setItem(SAVED_DESIGNS_KEY, JSON.stringify(list));
-  } catch (err) {
-    showStudioToast('Browser storage full — remove large images or use Export (.json)');
-    return false;
+  savedDesignsCache = list;
+  savedDesignsDirty = true;
+  if (window.SSSStorage) {
+    window.SSSStorage.set(SAVED_DESIGNS_KEY, list).then((ok) => {
+      if (ok) {
+        try { localStorage.removeItem(SAVED_DESIGNS_KEY); } catch { /* ignore */ }
+      } else {
+        try { localStorage.setItem(SAVED_DESIGNS_KEY, JSON.stringify(list)); }
+        catch { showStudioToast('Storage error — use Export (.json) to back up'); }
+      }
+    });
+  } else {
+    try {
+      localStorage.setItem(SAVED_DESIGNS_KEY, JSON.stringify(list));
+    } catch (err) {
+      showStudioToast('Browser storage full — remove large images or use Export (.json)');
+      return false;
+    }
   }
   renderSavedDesignsList();
   updateCopyPasteLayoutUI();
@@ -2763,6 +2781,15 @@ function renderSavedDesignsList() {
       pushHistory();
       renderSavedDesignsList();
 updateCopyPasteLayoutUI();
+if (window.SSSStorage) {
+  window.SSSStorage.loadAndMigrate(SAVED_DESIGNS_KEY, []).then((list) => {
+    if (!savedDesignsDirty && Array.isArray(list)) {
+      savedDesignsCache = list;
+      renderSavedDesignsList();
+      renderA4Sheet();
+    }
+  });
+}
     });
 
     const updateBtn = document.createElement('button');
@@ -4838,6 +4865,15 @@ setupCanvasPointerEvents();
 bindEvents();
 renderSavedDesignsList();
 updateCopyPasteLayoutUI();
+if (window.SSSStorage) {
+  window.SSSStorage.loadAndMigrate(SAVED_DESIGNS_KEY, []).then((list) => {
+    if (!savedDesignsDirty && Array.isArray(list)) {
+      savedDesignsCache = list;
+      renderSavedDesignsList();
+      renderA4Sheet();
+    }
+  });
+}
 
 try {
   const saved = localStorage.getItem(AUTOSAVE_KEY);
