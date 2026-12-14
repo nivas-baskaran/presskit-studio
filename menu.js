@@ -86,6 +86,25 @@
     return 'id_' + Math.random().toString(36).slice(2, 9);
   }
 
+  function parsePriceCols(raw) {
+    return String(raw || '')
+      .split(/[|,]/)
+      .map(s => s.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+  }
+
+  function getItemPrices(item, colCount) {
+    const fallback = String(item.price || '').split(/[\/|]/).map(s => s.trim());
+    const src = Array.isArray(item.prices) && item.prices.length ? item.prices : fallback;
+    return Array.from({ length: colCount }, (_, idx) => (src[idx] != null ? String(src[idx]) : ''));
+  }
+
+  function syncItemPriceFromCols(item) {
+    if (!Array.isArray(item.prices)) return;
+    item.price = item.prices.map(p => String(p || '').trim()).filter(Boolean).join('/');
+  }
+
   function createDefaultState() {
     return {
       pageSize: 'a4-landscape',
@@ -573,6 +592,37 @@
       badgeInput.onchange = () => saveState(true);
       badgeRow.appendChild(badgeInput);
 
+      const colsRow = document.createElement('div');
+      colsRow.className = 'section-cols-row';
+      const colsLabel = document.createElement('span');
+      colsLabel.className = 'section-cols-label';
+      colsLabel.textContent = 'Size Cols';
+      const colsInput = document.createElement('input');
+      colsInput.type = 'text';
+      colsInput.className = 'section-cols-input';
+      colsInput.value = Array.isArray(sec.priceCols) ? sec.priceCols.join(' | ') : '';
+      colsInput.placeholder = 'Optional headings (e.g. Reg | Med | Lrg)';
+      colsInput.oninput = () => {
+        sec.priceCols = parsePriceCols(colsInput.value);
+        if (sec.priceCols.length) {
+          sec.items.forEach((it) => {
+            if (!Array.isArray(it.prices) || !it.prices.length) {
+              it.prices = getItemPrices(it, sec.priceCols.length);
+            }
+          });
+        }
+        saveState(false);
+        renderMenuSvg();
+      };
+      colsInput.onchange = () => {
+        sec.priceCols = parsePriceCols(colsInput.value);
+        saveState(true);
+        renderSectionsUI();
+        renderMenuSvg();
+      };
+      colsRow.append(colsLabel, colsInput);
+
+      const priceCols = Array.isArray(sec.priceCols) ? sec.priceCols.filter(Boolean) : [];
       const itemsList = document.createElement('div');
       itemsList.className = 'items-list';
 
@@ -581,19 +631,22 @@
         row.className = 'item-row' + (item.hidden ? ' is-hidden' : '') + (item.soldOut ? ' is-soldout' : '');
 
         const topLine = document.createElement('div');
-        topLine.className = 'item-top-line';
+        topLine.className = 'item-top-line' + (priceCols.length ? ' has-multi-prices' : '');
 
         const nameInp = document.createElement('input');
         nameInp.type = 'text'; nameInp.className = 'item-name-input'; nameInp.value = item.name; nameInp.placeholder = 'Item name';
         nameInp.oninput = () => { item.name = nameInp.value; saveState(false); renderMenuSvg(); };
         nameInp.onchange = () => saveState(true);
 
-        const priceInp = document.createElement('input');
-        priceInp.type = 'text'; priceInp.className = 'item-price-input'; priceInp.value = item.price; priceInp.placeholder = '80';
-        priceInp.oninput = () => { item.price = priceInp.value; saveState(false); renderMenuSvg(); };
-        priceInp.onchange = () => saveState(true);
-
-        topLine.append(nameInp, priceInp);
+        if (priceCols.length) {
+          topLine.append(nameInp);
+        } else {
+          const priceInp = document.createElement('input');
+          priceInp.type = 'text'; priceInp.className = 'item-price-input'; priceInp.value = item.price; priceInp.placeholder = '80';
+          priceInp.oninput = () => { item.price = priceInp.value; saveState(false); renderMenuSvg(); };
+          priceInp.onchange = () => saveState(true);
+          topLine.append(nameInp, priceInp);
+        }
 
         const subLine = document.createElement('div');
         subLine.className = 'item-sub-line';
@@ -687,18 +740,51 @@
 
         itemBtns.append(iUp, iDown, iDel);
         ctrlLine.append(statusPills, itemBtns);
-        row.append(topLine, subLine, ctrlLine);
+        row.append(topLine);
+        if (priceCols.length) {
+          const multiLine = document.createElement('div');
+          multiLine.className = 'item-multi-prices';
+          const vals = getItemPrices(item, priceCols.length);
+          priceCols.forEach((colLabel, colIdx) => {
+            const cell = document.createElement('label');
+            cell.className = 'item-multi-price-cell';
+            const lbl = document.createElement('span');
+            lbl.textContent = colLabel;
+            const pInp = document.createElement('input');
+            pInp.type = 'text';
+            pInp.className = 'item-price-input';
+            pInp.value = vals[colIdx] || '';
+            pInp.placeholder = '0';
+            pInp.oninput = () => {
+              item.prices = getItemPrices(item, priceCols.length);
+              item.prices[colIdx] = pInp.value;
+              syncItemPriceFromCols(item);
+              saveState(false);
+              renderMenuSvg();
+            };
+            pInp.onchange = () => saveState(true);
+            cell.append(lbl, pInp);
+            multiLine.appendChild(cell);
+          });
+          row.append(multiLine);
+        }
+        row.append(subLine, ctrlLine);
         itemsList.appendChild(row);
       });
 
       const addItemBtn = document.createElement('button');
       addItemBtn.type = 'button'; addItemBtn.className = 'add-item-btn'; addItemBtn.textContent = '+ Add Item';
       addItemBtn.onclick = () => {
-        sec.items.push({ id: uid(), name: 'New Menu Item', price: '100', note: '', tag: '', veg: 'veg', soldOut: false, hidden: false });
+        const newItem = { id: uid(), name: 'New Menu Item', price: '100', note: '', tag: '', veg: 'veg', soldOut: false, hidden: false };
+        if (priceCols.length) {
+          newItem.prices = priceCols.map((_, idx) => (idx === 0 ? '100' : ''));
+          syncItemPriceFromCols(newItem);
+        }
+        sec.items.push(newItem);
         saveState(true); renderSectionsUI(); renderMenuSvg();
       };
 
-      body.append(badgeRow, itemsList, addItemBtn);
+      body.append(badgeRow, colsRow, itemsList, addItemBtn);
       card.append(head, body);
       el.sectionsContainer.appendChild(card);
     });
@@ -1681,7 +1767,8 @@
       colSecs.forEach((sec, idx) => {
         if (idx > 0) total += 18;
         const badgeStack = sec.badge && (sec.badge.length * 6.5 + 22 + sec.title.length * 11 + 24 > colW) ? 22 : 0;
-        total += 32 + badgeStack + Math.max(36, sec.visibleItems.reduce((sum, it) => sum + (it.note ? 38 : 26), 0) + 22);
+        const colsHeaderH = (Array.isArray(sec.priceCols) && sec.priceCols.filter(Boolean).length) ? 20 : 0;
+        total += 32 + badgeStack + colsHeaderH + Math.max(36, sec.visibleItems.reduce((sum, it) => sum + (it.note ? 38 : 26), 0) + 22);
       });
       return total;
     };
@@ -1733,10 +1820,13 @@
           secSvg += `<text x="${secX + secW / 2}" y="${cy + 15 * s}" font-family="${secHeadFont}" font-size="${headFs.toFixed(1)}" font-weight="800" letter-spacing="1.2" fill="${secHeadColor}" text-anchor="middle" ${secSh}>${esc(sec.title.toUpperCase())}</text>`;
         }
 
+        const priceCols = Array.isArray(sec.priceCols) ? sec.priceCols.filter(Boolean) : [];
+        const hasCols = priceCols.length > 0;
+        const colHeaderH = hasCols ? 20 * s * rowMult : 0;
         const cardTop = cy + 28 * s + headerExtraH;
         const padY = (tSec.secPadding ?? 14) * s * (tSec.scaleY ?? 1);
         const itemsH = sec.visibleItems.reduce((sum, it) => sum + (it.note ? 38 : 26) * s * rowMult, 0);
-        const cardH = Math.max(40 * s, itemsH + padY * 1.6);
+        const cardH = Math.max(40 * s, itemsH + colHeaderH + padY * 1.6);
 
         if (state.cardStyle === 'outline' || state.cardStyle === 'filled' || !state.cardStyle) {
           secSvg += `<rect x="${secX}" y="${cardTop}" width="${secW}" height="${cardH}" rx="${12 * s}" fill="${secCardFill}" stroke="${style.cardBorder}" stroke-width="1.3"/>`;
@@ -1746,7 +1836,22 @@
           secSvg += `<line x1="${secX}" y1="${cardTop}" x2="${secX + secW}" y2="${cardTop}" stroke="${style.cardBorder}" stroke-width="1.5"/>`;
         }
 
-        let iy = cardTop + padY + 8 * s;
+        const priceRightX = secX + secW - 16 * s;
+        const colPriceW = hasCols ? Math.min(54 * s, Math.max(34 * s, (secW * 0.46) / priceCols.length)) : 0;
+        const colPositions = hasCols
+          ? priceCols.map((_, idx) => priceRightX - (priceCols.length - 1 - idx) * colPriceW)
+          : [];
+
+        if (hasCols) {
+          const colHeadY = cardTop + padY + 4 * s;
+          const colFs = Math.max(8, 9.5 * s);
+          priceCols.forEach((colLabel, idx) => {
+            secSvg += `<text x="${colPositions[idx]}" y="${colHeadY}" font-family="${secBodyFont}" font-size="${colFs.toFixed(1)}" font-weight="700" letter-spacing="0.6" fill="${secHeadColor}" text-anchor="end">${esc(colLabel.toUpperCase())}</text>`;
+          });
+          secSvg += `<line x1="${secX + 16 * s}" y1="${colHeadY + 7 * s}" x2="${priceRightX}" y2="${colHeadY + 7 * s}" stroke="${hexToRgba(secTextColor, 0.14)}" stroke-width="1"/>`;
+        }
+
+        let iy = cardTop + padY + 8 * s + colHeaderH;
         sec.visibleItems.forEach((item) => {
           const op = item.soldOut ? '0.48' : '1';
           const strike = item.soldOut ? 'text-decoration="line-through"' : '';
@@ -1777,20 +1882,48 @@
           secSvg += `${esc(dispName)}</text>`;
 
           const priceX = secX + secW - 16 * s;
-          if (state.leaderStyle && state.leaderStyle !== 'none' && !item.soldOut && item.price) {
-            const approxNameW = (dispName.length + (item.tag ? item.tag.length + 1 : 0)) * (itemFs * 0.52);
-            const lx1 = Math.min(priceX - 50 * s, nameX + approxNameW + 10 * s);
-            const lx2 = priceX - (item.price.length * (priceFs * 0.57) + 18 * s);
-            if (lx2 > lx1 + 14) {
-              const dash = state.leaderStyle === 'dotted' ? '2 4' : '5 4';
-              secSvg += `<line x1="${lx1}" y1="${iy - 3 * s}" x2="${lx2}" y2="${iy - 3 * s}" stroke="${hexToRgba(secTextColor, 0.25)}" stroke-width="1.2" stroke-dasharray="${dash}"/>`;
+          if (hasCols) {
+            const colVals = getItemPrices(item, priceCols.length);
+            const hasAnyPrice = colVals.some(Boolean);
+            if (state.leaderStyle && state.leaderStyle !== 'none' && !item.soldOut && hasAnyPrice) {
+              const approxNameW = (dispName.length + (item.tag ? item.tag.length + 1 : 0)) * (itemFs * 0.52);
+              const firstVal = colVals[0] || '';
+              const firstW = (firstVal ? (firstVal.length + style.currency.length) : 1) * (priceFs * 0.57);
+              const lx1 = Math.min(colPositions[0] - 32 * s, nameX + approxNameW + 10 * s);
+              const lx2 = colPositions[0] - (firstW + 14 * s);
+              if (lx2 > lx1 + 14) {
+                const dash = state.leaderStyle === 'dotted' ? '2 4' : '5 4';
+                secSvg += `<line x1="${lx1}" y1="${iy - 3 * s}" x2="${lx2}" y2="${iy - 3 * s}" stroke="${hexToRgba(secTextColor, 0.25)}" stroke-width="1.2" stroke-dasharray="${dash}"/>`;
+              }
             }
-          }
 
-          if (item.soldOut) {
-            secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${(11.5 * s * itemScale).toFixed(1)}" font-weight="700" fill="#B45309" text-anchor="end">SOLD OUT</text>`;
-          } else if (item.price) {
-            secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${priceFs.toFixed(1)}" font-weight="700" fill="${secTextColor}" text-anchor="end">${esc(style.currency)}${esc(item.price)}</text>`;
+            if (item.soldOut) {
+              secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${(11.5 * s * itemScale).toFixed(1)}" font-weight="700" fill="#B45309" text-anchor="end">SOLD OUT</text>`;
+            } else {
+              colVals.forEach((val, cIdx) => {
+                if (val) {
+                  secSvg += `<text x="${colPositions[cIdx]}" y="${iy}" font-family="${secBodyFont}" font-size="${priceFs.toFixed(1)}" font-weight="700" fill="${secTextColor}" text-anchor="end">${esc(style.currency)}${esc(val)}</text>`;
+                } else {
+                  secSvg += `<text x="${colPositions[cIdx]}" y="${iy}" font-family="${secBodyFont}" font-size="${priceFs.toFixed(1)}" font-weight="500" fill="${hexToRgba(secTextColor, 0.35)}" text-anchor="end">—</text>`;
+                }
+              });
+            }
+          } else {
+            if (state.leaderStyle && state.leaderStyle !== 'none' && !item.soldOut && item.price) {
+              const approxNameW = (dispName.length + (item.tag ? item.tag.length + 1 : 0)) * (itemFs * 0.52);
+              const lx1 = Math.min(priceX - 50 * s, nameX + approxNameW + 10 * s);
+              const lx2 = priceX - (item.price.length * (priceFs * 0.57) + 18 * s);
+              if (lx2 > lx1 + 14) {
+                const dash = state.leaderStyle === 'dotted' ? '2 4' : '5 4';
+                secSvg += `<line x1="${lx1}" y1="${iy - 3 * s}" x2="${lx2}" y2="${iy - 3 * s}" stroke="${hexToRgba(secTextColor, 0.25)}" stroke-width="1.2" stroke-dasharray="${dash}"/>`;
+              }
+            }
+
+            if (item.soldOut) {
+              secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${(11.5 * s * itemScale).toFixed(1)}" font-weight="700" fill="#B45309" text-anchor="end">SOLD OUT</text>`;
+            } else if (item.price) {
+              secSvg += `<text x="${priceX}" y="${iy}" font-family="${secBodyFont}" font-size="${priceFs.toFixed(1)}" font-weight="700" fill="${secTextColor}" text-anchor="end">${esc(style.currency)}${esc(item.price)}</text>`;
+            }
           }
 
           if (item.note) {
@@ -2067,13 +2200,18 @@
         if (!m) { showToast('Use format like +10 or +10%'); return; }
         const val = parseFloat(m[1]);
         const isPct = m[2] === '%';
+        const adjustPriceStr = (str) => String(str || '').replace(/\d+(?:\.\d+)?/g, (numStr) => {
+          const num = parseFloat(numStr);
+          const next = isPct ? num * (1 + val / 100) : num + val;
+          return String(Math.max(0, Math.round(next)));
+        });
         getActiveSections().forEach(sec => sec.items.forEach(it => {
-          if (!it.price) return;
-          it.price = String(it.price).replace(/\d+(?:\.\d+)?/g, (numStr) => {
-            const num = parseFloat(numStr);
-            const next = isPct ? num * (1 + val / 100) : num + val;
-            return String(Math.max(0, Math.round(next)));
-          });
+          if (Array.isArray(it.prices) && it.prices.length) {
+            it.prices = it.prices.map(p => (p ? adjustPriceStr(p) : ''));
+            syncItemPriceFromCols(it);
+          } else if (it.price) {
+            it.price = adjustPriceStr(it.price);
+          }
         }));
         saveState(true); renderSectionsUI(); renderMenuSvg();
         showToast(`Prices adjusted (${expr.trim()})`);
@@ -2094,17 +2232,29 @@
           `.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(0,0,0,.08)}.item:last-child{border:none}` +
           `.item.sold{opacity:.48;text-decoration:line-through}.thumb{width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0}` +
           `.meta{flex:1}.name{font-weight:600}.note{font-size:.8rem;opacity:.7}.price{font-weight:700;white-space:nowrap}` +
+          `.cols-head,.prices{display:flex;gap:10px;justify-content:flex-end;align-items:center}.cols-head{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:${state.colors.accent};padding-bottom:4px;margin-bottom:2px;border-bottom:1px solid rgba(0,0,0,.08)}.cols-head span,.prices span{min-width:46px;text-align:right;font-weight:700;white-space:nowrap}` +
           `footer{text-align:center;margin-top:18px;font-size:.88rem;opacity:.85}</style></head><body>` +
           `<header>${state.brand.logoDataUrl ? `<img src="${state.brand.logoDataUrl}" alt="Logo"/>` : ''}<h1>${esc(state.brand.name)}</h1>` +
           `${state.brand.tagline ? `<div class="tag">${esc(state.brand.tagline)}</div>` : ''}` +
           `<input class="search" placeholder="Search menu items..." oninput="document.querySelectorAll('.item').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(this.value.toLowerCase())?'flex':'none')"/></header>` +
-          allSecs.map(s => `<section class="sec"><h2>${esc(s.title)}</h2>` +
-            s.items.filter(i => !i.hidden).map(i => `<div class="item ${i.soldOut ? 'sold' : ''}">` +
-              `${i.thumb ? `<img class="thumb" src="${i.thumb}" alt=""/>` : ''}` +
-              `<div class="meta"><div class="name">${esc(i.name)}${i.tag ? ` <small style="color:${state.colors.accent}">(${esc(i.tag)})</small>` : ''}</div>` +
-              `${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}</div>` +
-              `<div class="price">${i.soldOut ? 'SOLD OUT' : `${esc(state.brand.currency)}${esc(i.price)}`}</div></div>`).join('') +
-            `</section>`).join('') +
+          allSecs.map(s => {
+            const pCols = Array.isArray(s.priceCols) ? s.priceCols.filter(Boolean) : [];
+            const colsHead = pCols.length ? `<div class="cols-head">${pCols.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : '';
+            return `<section class="sec"><h2>${esc(s.title)}</h2>${colsHead}` +
+              s.items.filter(i => !i.hidden).map(i => {
+                const priceHtml = i.soldOut
+                  ? `<div class="price">SOLD OUT</div>`
+                  : (pCols.length
+                    ? `<div class="prices">${getItemPrices(i, pCols.length).map(v => `<span>${v ? `${esc(state.brand.currency)}${esc(v)}` : '—'}</span>`).join('')}</div>`
+                    : `<div class="price">${esc(state.brand.currency)}${esc(i.price)}</div>`);
+                return `<div class="item ${i.soldOut ? 'sold' : ''}">` +
+                  `${i.thumb ? `<img class="thumb" src="${i.thumb}" alt=""/>` : ''}` +
+                  `<div class="meta"><div class="name">${esc(i.name)}${i.tag ? ` <small style="color:${state.colors.accent}">(${esc(i.tag)})</small>` : ''}</div>` +
+                  `${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}</div>` +
+                  priceHtml + `</div>`;
+              }).join('') +
+              `</section>`;
+          }).join('') +
           `${state.decor.showFooter ? `<footer>${esc(state.decor.footerPhone)} • ${esc(state.decor.footerHandle)}</footer>` : ''}</body></html>`;
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
