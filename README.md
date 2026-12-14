@@ -63,10 +63,12 @@ Zero build tools, zero backend, and zero dependencies to install — runs comple
 
 ### 6. Dynamic Menu Designer (`menu.html`)
 - **Print & Social Formats:** One-click presets for **A4 Landscape/Portrait**, **A5 Landscape/Portrait**, **Square Social (`1080 × 1080 px`)**, **Vertical Story (`1080 × 1920 px`)**, and custom `mm` / `px` dimensions.
-- **Multi-Page Menus & Fast Editing:** Build single- or multi-page menus (`+ Page` to add 2, 3, or more pages; `✕` to remove extra pages) with **Sections & Dishes**, **Bulk Paste** import, one-click **Adjust Prices**, Veg/Egg/Non-Veg indicators, **Sold Out** / **Hide** toggles, dish thumbnail photos, customizable columns, card styles, and dotted/dashed price leaders.
-- **Shared Brand Kit Sync:** Save your logo, brand name, colors, and contact details once and sync them seamlessly between the **Label & Seal Designer** and **Menu Designer** (`brand-kit.js`).
+- **Multi-Page Menus & Fast Editing:** Build single- or multi-page menus (`+ Page` to add 2, 3, or more pages; `✕` to remove extra pages) with **Sections & Dishes**, optional section callout pills, **Bulk Paste** import (`Section, Item, Price, Sub-note, Tag`), one-click **Adjust Prices** (supports `+10`, `-10`, `+10%`, `-5%`), Veg/Egg/Non-Veg indicators, dish tags, **Sold Out** / **Hide** toggles, and dish thumbnail photos.
+- **Size Column Pricing (`Size Cols`):** Add up to 5 size/variant column headings per section (e.g., `Reg | Med | Lrg` or `250g | 500g | 1kg`) to render aligned column headers and per-size price inputs that stay synced with **Adjust Prices**, leader lines, and **Live Web Menu** exports.
+- **Layout, Styling & Branding:** Choose Auto / 1 / 2 columns, 4 font pairings, 4 card styles (**Rounded Outline**, **Soft Filled**, **Minimal Line**, **Borderless**), dotted/dashed price leaders, text & row scale (`75%–125%`), custom currency symbol, background textures, page frames, top-right dietary badges, vertical `"MENU"` watermark, side tagline, and a scannable **Social / Menu QR Code**.
+- **Shared Brand Kit Sync:** Save your logo (with optional auto-remove solid background), brand name, colors, and contact details once and sync them seamlessly between the **Label & Seal Designer** and **Menu Designer** (`brand-kit.js`).
 - **Copy/Paste Style & Freeform Elements:** Copy theme/typography/brand styling across menus while keeping items intact, add custom shapes/badges/icons/dividers/images, and arrange menus onto A4/Letter **Print Sheets**.
-- **Export Live Web Menu (`.html`):** Generate a self-contained, mobile-friendly HTML menu file ready to host on GitHub Pages or link directly from your packaging QR codes.
+- **Export Live Web Menu (`.html`):** Generate a self-contained, searchable, mobile-friendly HTML menu file (including multi-size price columns) ready to host on GitHub Pages or link directly from your packaging QR codes.
 
 ---
 
@@ -125,7 +127,7 @@ You can also open `index.html` directly in any modern browser (Chrome, Edge, Fir
 
 5. **Design & Publish Dynamic Menus (`menu.html`)**
    - Switch to **Menu Designer** in the top navigation bar and click **Load Brand Kit** (after clicking **Save Brand Kit** in the Label Designer) to sync your logo, brand name, and colors.
-   - Add sections and dishes manually or via **Bulk Paste**, add extra pages with **+ Page**, choose a print or social format (or switch to **Print Sheet**), and export as **SVG**, **300 DPI PNG**, **Print / Save PDF**, or **Export Live Web Menu (`.html`)** for QR-code sharing.
+   - Add sections and dishes manually or via **Bulk Paste**, optionally enter **Size Cols** (e.g., `Reg | Med | Lrg`) on any section for aligned multi-size pricing, add extra pages with **+ Page**, choose a print or social format (or switch to **Print Sheet**), and export as **SVG**, **300 DPI PNG**, **Print / Save PDF**, or **Export Live Web Menu (`.html`)** for QR-code sharing.
 
 ---
 
