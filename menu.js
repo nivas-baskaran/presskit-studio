@@ -110,6 +110,8 @@
       pageSize: 'a4-landscape',
       customSize: { width: 250, height: 180, unit: 'mm' },
       columns: 'auto',
+      columnGap: 20,
+      columnWidth: 100,
       fontPairing: 'poppins',
       fontScale: 100,
       cardStyle: 'outline',
@@ -355,6 +357,10 @@
     leaderStyle: document.getElementById('menuLeaderStyle'),
     fontScale: document.getElementById('menuFontScale'),
     fontScaleVal: document.getElementById('menuFontScaleVal'),
+    columnGap: document.getElementById('menuColumnGap'),
+    columnGapVal: document.getElementById('menuColumnGapVal'),
+    columnWidth: document.getElementById('menuColumnWidth'),
+    columnWidthVal: document.getElementById('menuColumnWidthVal'),
     themeGrid: document.getElementById('menuThemeGrid'),
     colorBg: document.getElementById('colorBg'),
     colorPrimary: document.getElementById('colorPrimary'),
@@ -623,6 +629,40 @@
       colsRow.append(colsLabel, colsInput);
 
       const priceCols = Array.isArray(sec.priceCols) ? sec.priceCols.filter(Boolean) : [];
+      let colsTuningRow = null;
+      if (priceCols.length) {
+        colsTuningRow = document.createElement('div');
+        colsTuningRow.className = 'section-cols-tuning';
+
+        const makeColControl = (labelTxt, prop, defVal, min, max) => {
+          const wrap = document.createElement('label');
+          wrap.className = 'section-cols-tune-item';
+          const lbl = document.createElement('span');
+          const curVal = Number.isFinite(sec[prop]) ? sec[prop] : defVal;
+          lbl.textContent = `${labelTxt} (${curVal}px)`;
+          const rng = document.createElement('input');
+          rng.type = 'range';
+          rng.min = String(min);
+          rng.max = String(max);
+          rng.step = '2';
+          rng.value = String(curVal);
+          rng.oninput = () => {
+            sec[prop] = parseInt(rng.value, 10);
+            lbl.textContent = `${labelTxt} (${sec[prop]}px)`;
+            saveState(false);
+            renderMenuSvg();
+          };
+          rng.onchange = () => saveState(true);
+          wrap.append(lbl, rng);
+          return wrap;
+        };
+
+        colsTuningRow.append(
+          makeColControl('Col Width', 'priceColWidth', 36, 20, 80),
+          makeColControl('Col Gap', 'priceColGap', 8, 0, 40)
+        );
+      }
+
       const itemsList = document.createElement('div');
       itemsList.className = 'items-list';
 
@@ -784,7 +824,11 @@
         saveState(true); renderSectionsUI(); renderMenuSvg();
       };
 
-      body.append(badgeRow, colsRow, itemsList, addItemBtn);
+      if (colsTuningRow) {
+        body.append(badgeRow, colsRow, colsTuningRow, itemsList, addItemBtn);
+      } else {
+        body.append(badgeRow, colsRow, itemsList, addItemBtn);
+      }
       card.append(head, body);
       el.sectionsContainer.appendChild(card);
     });
@@ -932,6 +976,10 @@
     el.leaderStyle.value = state.leaderStyle || 'dotted';
     el.fontScale.value = state.fontScale;
     el.fontScaleVal.textContent = `${state.fontScale}%`;
+    const colGap = state.columnGap ?? 20;
+    const colWidth = state.columnWidth ?? 100;
+    if (el.columnGap) { el.columnGap.value = colGap; el.columnGapVal.textContent = `${colGap}px`; }
+    if (el.columnWidth) { el.columnWidth.value = colWidth; el.columnWidthVal.textContent = `${colWidth}%`; }
     el.colorBg.value = state.colors.bg;
     el.colorPrimary.value = state.colors.primary;
     el.colorAccent.value = state.colors.accent;
@@ -1752,8 +1800,11 @@
 
   function renderSectionsInBox(sections, x, y, w, h, cols, style) {
     if (!sections.length) return '';
-    const colGap = 20;
-    const colW = cols === 2 ? (w - colGap) / 2 : w;
+    const colGap = state.columnGap ?? 20;
+    const colWidthPct = Math.max(60, Math.min(100, state.columnWidth ?? 100));
+    const effectiveW = w * (colWidthPct / 100);
+    const startX = x + (w - effectiveW) / 2;
+    const colW = cols === 2 ? Math.max(80, (effectiveW - colGap) / 2) : effectiveW;
     const buckets = Array.from({ length: cols }, () => []);
     const bucketWeights = Array(cols).fill(0);
     sections.forEach((sec) => {
@@ -1779,7 +1830,7 @@
 
     let out = '';
     buckets.forEach((colSecs, cIdx) => {
-      const cx = x + cIdx * (colW + colGap);
+      const cx = startX + cIdx * (colW + colGap);
       let cy = y;
 
       colSecs.forEach((sec) => {
@@ -1837,9 +1888,11 @@
         }
 
         const priceRightX = secX + secW - 16 * s;
-        const colPriceW = hasCols ? Math.min(54 * s, Math.max(34 * s, (secW * 0.46) / priceCols.length)) : 0;
+        const pColW = Number.isFinite(sec.priceColWidth) ? sec.priceColWidth : 36;
+        const pColGap = Number.isFinite(sec.priceColGap) ? sec.priceColGap : 8;
+        const colStep = (pColW + pColGap) * s;
         const colPositions = hasCols
-          ? priceCols.map((_, idx) => priceRightX - (priceCols.length - 1 - idx) * colPriceW)
+          ? priceCols.map((_, idx) => priceRightX - (priceCols.length - 1 - idx) * colStep)
           : [];
 
         if (hasCols) {
@@ -2301,6 +2354,8 @@
         pageSize: state.pageSize,
         customSize: state.customSize,
         columns: state.columns,
+        columnGap: state.columnGap ?? 20,
+        columnWidth: state.columnWidth ?? 100,
         fontPairing: state.fontPairing,
         fontScale: state.fontScale,
         cardStyle: state.cardStyle,
@@ -2796,6 +2851,22 @@
       saveState(false); renderMenuSvg();
     };
     el.fontScale.onchange = () => saveState(true);
+    if (el.columnGap) {
+      el.columnGap.oninput = () => {
+        state.columnGap = parseInt(el.columnGap.value, 10);
+        el.columnGapVal.textContent = `${state.columnGap}px`;
+        saveState(false); renderMenuSvg();
+      };
+      el.columnGap.onchange = () => saveState(true);
+    }
+    if (el.columnWidth) {
+      el.columnWidth.oninput = () => {
+        state.columnWidth = parseInt(el.columnWidth.value, 10);
+        el.columnWidthVal.textContent = `${state.columnWidth}%`;
+        saveState(false); renderMenuSvg();
+      };
+      el.columnWidth.onchange = () => saveState(true);
+    }
 
     const bindColor = (inp, key) => {
       inp.oninput = () => { state.colors[key] = inp.value; state.themeId = 'custom'; renderThemeGrid(); saveState(false); renderMenuSvg(); };
