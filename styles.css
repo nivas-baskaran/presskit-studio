@@ -389,8 +389,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 124px;
-  overflow-y: auto;
 }
 
 .saved-design-item {
