@@ -1876,8 +1876,18 @@
         const colHeaderH = hasCols ? 20 * s * rowMult : 0;
         const cardTop = cy + 28 * s + headerExtraH;
         const padY = (tSec.secPadding ?? 14) * s * (tSec.scaleY ?? 1);
-        const itemsH = sec.visibleItems.reduce((sum, it) => sum + (it.note ? 38 : 26) * s * rowMult, 0);
-        const cardH = Math.max(40 * s, itemsH + colHeaderH + padY * 1.6);
+        const topExtent = Math.max(9 * s, itemFs * 0.72);
+        const visibleCount = sec.visibleItems.length;
+        const spanH = visibleCount > 1
+          ? sec.visibleItems.slice(0, -1).reduce((sum, it) => sum + (it.note ? 38 : 26) * s * rowMult, 0)
+          : 0;
+        const lastItem = visibleCount > 0 ? sec.visibleItems[visibleCount - 1] : null;
+        const bottomExtent = lastItem
+          ? (lastItem.note ? Math.max(11, itemFs * 0.85) + 2 * s : 2 * s)
+          : 0;
+        const cardH = visibleCount > 0
+          ? Math.max(40 * s, padY * 2 + colHeaderH + topExtent + spanH + bottomExtent)
+          : 40 * s;
 
         if (state.cardStyle === 'outline' || state.cardStyle === 'filled' || !state.cardStyle) {
           secSvg += `<rect x="${secX}" y="${cardTop}" width="${secW}" height="${cardH}" rx="${12 * s}" fill="${secCardFill}" stroke="${style.cardBorder}" stroke-width="1.3"/>`;
@@ -1896,7 +1906,7 @@
           : [];
 
         if (hasCols) {
-          const colHeadY = cardTop + padY + 4 * s;
+          const colHeadY = cardTop + padY + 7 * s;
           const colFs = Math.max(8, 9.5 * s);
           priceCols.forEach((colLabel, idx) => {
             secSvg += `<text x="${colPositions[idx]}" y="${colHeadY}" font-family="${secBodyFont}" font-size="${colFs.toFixed(1)}" font-weight="700" letter-spacing="0.6" fill="${secHeadColor}" text-anchor="end">${esc(colLabel.toUpperCase())}</text>`;
@@ -1904,7 +1914,7 @@
           secSvg += `<line x1="${secX + 16 * s}" y1="${colHeadY + 7 * s}" x2="${priceRightX}" y2="${colHeadY + 7 * s}" stroke="${hexToRgba(secTextColor, 0.14)}" stroke-width="1"/>`;
         }
 
-        let iy = cardTop + padY + 8 * s + colHeaderH;
+        let iy = cardTop + padY + colHeaderH + topExtent;
         sec.visibleItems.forEach((item) => {
           const op = item.soldOut ? '0.48' : '1';
           const strike = item.soldOut ? 'text-decoration="line-through"' : '';
